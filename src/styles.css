@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    @apply h-full bg-slate-950 text-slate-200;
+  }
+
+  body {
+    @apply font-sans antialiased;
+    background-image:
+      radial-gradient(60rem 40rem at 12% -10%, rgba(251, 191, 36, 0.07), transparent 60%),
+      radial-gradient(50rem 30rem at 100% 0%, rgba(56, 189, 248, 0.06), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    @apply bg-amber-400/30 text-amber-50;
+  }
+
+  input[type='checkbox'] {
+    accent-color: #fbbf24;
+  }
+
+  *:focus-visible {
+    @apply outline-none ring-2 ring-amber-400/60 ring-offset-2 ring-offset-slate-950;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-slate-800/80 bg-slate-900/50 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset];
+  }
+
+  .panel-pad {
+    @apply p-5 sm:p-6;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500;
+  }
+
+  .page-title {
+    @apply text-2xl font-semibold tracking-tight text-slate-50;
+  }
+
+  .page-sub {
+    @apply mt-1 text-sm leading-relaxed text-slate-400;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-medium text-slate-400;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-slate-700/80 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 transition
+      hover:border-slate-600 focus:border-amber-400/70 focus:bg-slate-950;
+  }
+
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition
+      disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .btn-primary {
+    @apply btn bg-amber-400 text-slate-950 hover:bg-amber-300 active:bg-amber-500;
+  }
+
+  .btn-primary:disabled {
+    @apply bg-slate-800 text-slate-500 opacity-100;
+  }
+
+  .btn-secondary {
+    @apply btn border border-slate-700 bg-slate-900/60 text-slate-200 hover:border-slate-500 hover:bg-slate-800/70;
+  }
+
+  .btn-ghost {
+    @apply btn text-slate-400 hover:bg-slate-800/60 hover:text-slate-100;
+  }
+
+  .btn-danger {
+    @apply btn border border-rose-500/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 transition
+      hover:border-amber-400/60 hover:text-amber-200;
+  }
+
+  .kv {
+    @apply flex flex-col gap-0.5;
+  }
+
+  .kv-key {
+    @apply text-[11px] uppercase tracking-wider text-slate-500;
+  }
+
+  .kv-value {
+    @apply text-sm text-slate-200;
+  }
+
+  .divider {
+    @apply border-t border-slate-800/80;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-md bg-slate-800/70;
+  }
+}

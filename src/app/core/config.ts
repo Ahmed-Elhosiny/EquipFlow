@@ -1,0 +1,37 @@
+import { Role } from './models';
+
+/**
+ * Base URL of the EquipFlow API.
+ * `dotnet run` on the WebApi project listens here in Development.
+ * The API's CORS policy already allows http://localhost:4200.
+ */
+export const API_BASE_URL = 'http://localhost:5036';
+
+/** Every seeded demo account uses this password (see DatabaseSeeder.SeedUsersAsync). */
+export const DEMO_PASSWORD = 'password';
+
+export interface DemoAccount {
+  username: string;
+  role: Role;
+  blurb: string;
+}
+
+/** The four seeded users, in the order the demo walks through them. */
+export const DEMO_ACCOUNTS: DemoAccount[] = [
+  { username: 'technician', role: 'Technician', blurb: 'Asks the corpus, drafts and submits work orders' },
+  { username: 'engineer', role: 'Engineer', blurb: 'Same AI access, deeper diagnostic work' },
+  { username: 'manager', role: 'Manager', blurb: 'Fleet-wide visibility, no approvals' },
+  { username: 'supervisor', role: 'Supervisor', blurb: 'Approves and dispatches. No AI access' }
+];
+
+/** Ready-made questions for the demo, matched to sections that exist in the seed corpus. */
+export const DEMO_QUESTIONS = [
+  'What are the common causes of P-101 overheating?',
+  'What steps and PPE does LOTO-001 require before I open a pump?',
+  'How do I replace the mechanical seal on P-101?',
+  'What are the 500 hour maintenance tasks for the P-101?'
+];
+
+/** Example symptom used to fill the diagnose form during a demo. */
+export const DEMO_SYMPTOM =
+  'P-101 bearing housing is running hot at 85 C about 20 minutes after greasing, and the vibration reading climbed from 3.1 to 4.8 mm/s rms this week.';
