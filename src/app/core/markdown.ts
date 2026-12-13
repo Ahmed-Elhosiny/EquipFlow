@@ -76,6 +76,16 @@ function isSeparatorRow(cells: string[]): boolean {
   return cells.every((cell) => cell === '' || /^:?-{2,}:?$/.test(cell));
 }
 
+const SECTION_MARKER = /\[Section:\s*([^\]]+)\]/gi;
+
+export function normalizeSectionMarkers(raw: string): string {
+  return raw.replace(SECTION_MARKER, (_match, name: string) => `\n## ${name.trim()}\n`);
+}
+
+export function parseDocument(raw: string): Block[] {
+  return parseBlocks(normalizeSectionMarkers(raw ?? ''));
+}
+
 export function parseBlocks(raw: string): Block[] {
   const lines = raw.replace(/\r\n/g, '\n').split('\n');
   const blocks: Block[] = [];

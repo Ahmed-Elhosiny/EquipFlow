@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Block, Segment, parseBlocks } from '../core/markdown';
+import { Block, Segment, parseDocument } from '../core/markdown';
 
 /**
  * Renders a retrieved corpus chunk (markdown-ish plant documentation) as readable
@@ -108,7 +108,7 @@ import { Block, Segment, parseBlocks } from '../core/markdown';
 export class RichTextComponent {
   readonly text = input.required<string>();
 
-  readonly blocks = computed<Block[]>(() => parseBlocks(this.text()));
+  readonly blocks = computed<Block[]>(() => parseDocument(this.text()));
 
   segmentsOf(block: Block): Segment[] {
     return block.segments ?? [];
