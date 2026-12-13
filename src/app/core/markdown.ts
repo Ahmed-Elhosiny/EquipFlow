@@ -79,7 +79,10 @@ function isSeparatorRow(cells: string[]): boolean {
 const SECTION_MARKER = /\[Section:\s*([^\]]+)\]/gi;
 
 export function normalizeSectionMarkers(raw: string): string {
-  return raw.replace(SECTION_MARKER, (_match, name: string) => `\n## ${name.trim()}\n`);
+  return raw.replace(SECTION_MARKER, (_match, name: string) => {
+    const section = (name ?? '').trim();
+    return section.length > 0 ? `\n## ${section}\n` : '';
+  });
 }
 
 export function parseDocument(raw: string): Block[] {
@@ -177,7 +180,12 @@ export function parseBlocks(raw: string): Block[] {
 
     if (paragraph.length > 0) {
       blocks.push({ kind: 'paragraph', segments: parseInline(paragraph.join(' ')) });
+      continue;
     }
+
+    // Consume malformed block-looking lines so the parser always makes progress.
+    blocks.push({ kind: 'paragraph', segments: parseInline(trimmed) });
+    index++;
   }
 
   return blocks;
