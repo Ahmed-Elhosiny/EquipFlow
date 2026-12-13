@@ -674,9 +674,9 @@ export class WorkOrderDetailPage implements OnInit {
         title: this.editTitle().trim(),
         symptom: this.editSymptom().trim(),
         equipmentName: this.editEquipment().trim(),
-        equipmentAssetNumber: this.editAsset().trim(),
-        manualRevision: this.editRevision().trim(),
-        location: this.editLocation().trim()
+        equipmentAssetNumber: this.optionalText(this.editAsset()),
+        manualRevision: this.optionalText(this.editRevision()),
+        location: this.optionalText(this.editLocation())
       }),
       () => {
         this.comment.set('');
@@ -684,6 +684,10 @@ export class WorkOrderDetailPage implements OnInit {
         return 'Edits saved and the work order is approved.';
       }
     );
+  }
+
+  private optionalText(value: string): string | null {
+    return value.trim() || null;
   }
 
   private run(label: string, request: Observable<void>, successMessage: () => string): void {

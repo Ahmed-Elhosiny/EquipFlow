@@ -20,7 +20,7 @@ export interface DemoAccount {
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   { username: 'technician', role: 'Technician', blurb: 'Asks the corpus, drafts and submits work orders' },
   { username: 'engineer', role: 'Engineer', blurb: 'Same AI access, deeper diagnostic work' },
-  { username: 'manager', role: 'Manager', blurb: 'Fleet-wide visibility, no approvals' },
+  { username: 'manager', role: 'Manager', blurb: 'Opens any work order by id, cannot approve' },
   { username: 'supervisor', role: 'Supervisor', blurb: 'Approves and dispatches. No AI access' }
 ];
 

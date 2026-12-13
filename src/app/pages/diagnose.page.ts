@@ -175,6 +175,17 @@ interface PipelineStep {
       }
 
       @if (result(); as analysis) {
+        @if (analysis.status === 'PartialSuccess') {
+          <section class="panel panel-pad">
+            <p class="eyebrow">Partial result</p>
+            <p class="mt-1 text-[12px] text-slate-400">work order generation did not finish</p>
+            <p class="mt-2 text-sm leading-relaxed text-slate-300">{{ analysis.errorMessage }}</p>
+            <p class="mt-2 text-[12px] leading-relaxed text-slate-500">
+              The diagnostic plan below is usable, but there is no draft to create from it. Run the diagnosis again, or create the work order by hand from the Work orders screen.
+            </p>
+          </section>
+        }
+
         @if (analysis.status === 'Refused') {
           <section class="panel panel-pad">
             <p class="eyebrow">Refused</p>
@@ -253,7 +264,31 @@ interface PipelineStep {
                     }
                   </div>
                   <div class="flex flex-wrap items-center gap-3 border-t border-slate-800/80 bg-slate-950/40 px-5 py-3">
-                    <button type="button" class="btn-primary" [disabled]="creating() || created() !== null" (click)="createWorkOrder()">
+                    @if (createEquipment().trim().length === 0) {
+                      <div class="min-w-[14rem] flex-1">
+                        <label class="label" for="create-equipment">Equipment for this work order</label>
+                        <input
+                          id="create-equipment"
+                          class="input font-mono"
+                          type="text"
+                          list="create-equipment-options"
+                          placeholder="P-101"
+                          [value]="createEquipment()"
+                          (input)="createEquipment.set(valueOf($event))"
+                        />
+                        <datalist id="create-equipment-options">
+                          @for (item of equipment(); track item.id) {
+                            <option [value]="item.name"></option>
+                          }
+                        </datalist>
+                      </div>
+                    }
+                    <button
+                      type="button"
+                      class="btn-primary"
+                      [disabled]="creating() || created() !== null || createEquipment().trim().length === 0"
+                      (click)="createWorkOrder()"
+                    >
                       @if (creating()) {
                         <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"></span>
                         Creating…
@@ -386,6 +421,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
 
   readonly symptom = signal(DEMO_SYMPTOM);
   readonly equipmentHint = signal('P-101');
+  readonly createEquipment = signal('');
   readonly equipment = signal<Equipment[]>([]);
 
   readonly running = signal(false);
@@ -541,6 +577,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
       next: (analysis) => {
         this.finishRun();
         this.result.set(analysis);
+        this.createEquipment.set(this.equipmentHint().trim());
         this.loadRun(runId);
       },
       error: (error: unknown) => {
@@ -569,7 +606,12 @@ export class DiagnosePage implements OnInit, OnDestroy {
       return;
     }
 
-    const equipmentName = this.equipmentHint().trim() || 'P-101';
+    const equipmentName = this.createEquipment().trim();
+    if (!equipmentName) {
+      this.error.set('Choose the equipment this work order belongs to before creating it.');
+      return;
+    }
+
     this.creating.set(true);
     this.error.set(null);
 
