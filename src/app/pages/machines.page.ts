@@ -43,7 +43,6 @@ import { Equipment } from '../core/models';
         </div>
       } @else if (machines().length === 0) {
         <div class="panel flex flex-col items-center justify-center px-6 py-16 text-center" role="status">
-          <p class="text-sm font-medium text-slate-200">No machines listed yet</p>
           <p class="mt-1 max-w-md text-[13px] leading-relaxed text-slate-500">
             No machines listed yet. Machines appear here once they are added to the plant list.
           </p>

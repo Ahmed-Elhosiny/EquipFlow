@@ -9,6 +9,7 @@ import {
   BudgetSummary,
   CreateWorkOrderBody,
   DocumentSummary,
+  EquipmentMaintenance,
   Equipment,
   SearchResponse,
   WorkOrder
@@ -37,8 +38,8 @@ export class ApiService {
     return this.http.get<Equipment>(`${this.base}/api/equipment/${id}`);
   }
 
-  equipmentMaintenance(id: string): Observable<WorkOrder[]> {
-    return this.http.get<WorkOrder[]>(`${this.base}/api/equipment/${id}/maintenance`);
+  equipmentMaintenance(id: string): Observable<EquipmentMaintenance[]> {
+    return this.http.get<EquipmentMaintenance[]>(`${this.base}/api/equipment/${id}/maintenance`);
   }
 
   // --- Work orders --------------------------------------------------------

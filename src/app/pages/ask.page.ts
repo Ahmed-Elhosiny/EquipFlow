@@ -252,11 +252,15 @@ export class AskPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.query.set(this.route.snapshot.queryParamMap.get('question') ?? '');
+    const question = this.route.snapshot.queryParamMap.get('question') ?? '';
+    this.query.set(question);
     this.api.documents().subscribe({
       next: (documents) => this.documents.set(documents),
       error: () => this.documents.set([])
     });
+    if (question.trim()) {
+      this.ask();
+    }
   }
 
   valueOf(event: Event): string {

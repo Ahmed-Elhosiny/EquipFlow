@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { formatDateTime } from '../core/format';
-import { Equipment, WorkOrder } from '../core/models';
+import { Equipment, EquipmentMaintenance } from '../core/models';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
 
 @Component({
@@ -60,16 +60,17 @@ import { StatusBadgeComponent } from '../shared/status-badge.component';
             <p class="px-5 py-5 text-[13px] text-slate-500">No maintenance recorded on this machine yet.</p>
           } @else {
             <ul class="divide-y divide-slate-800/70">
-              @for (order of maintenanceHistory(); track order.id) {
+              @for (order of maintenanceHistory(); track order.workOrderId) {
                 <li>
                   <a
-                    [routerLink]="['/work-orders', order.id]"
+                    [routerLink]="['/work-orders', order.workOrderId]"
                     class="block px-5 py-3.5 transition hover:bg-slate-900/50"
                   >
                     <div class="flex flex-wrap items-start justify-between gap-3">
                       <span class="text-[13px] font-medium text-slate-200">{{ order.title }}</span>
                       <app-status-badge [status]="order.status" />
                     </div>
+                    <p class="mt-1.5 text-[12px] leading-relaxed text-slate-400">{{ order.symptom }}</p>
                     <p class="mt-1.5 text-[11px] text-slate-500">{{ when(order.createdAtUtc) }}</p>
                     @if (order.decisionComment) {
                       <p class="mt-2 border-l-2 border-slate-700 pl-2.5 text-[12px] italic leading-relaxed text-slate-400">
@@ -92,21 +93,21 @@ import { StatusBadgeComponent } from '../shared/status-badge.component';
               </button>
             }
           </div>
-          @if (loadingWorkOrders()) {
+          @if (loadingMaintenance()) {
             <div class="space-y-3 px-5 py-4" role="status" aria-busy="true" aria-label="Loading open work">
               <div class="skeleton h-4 w-1/2"></div>
               <div class="skeleton h-3 w-1/3"></div>
             </div>
-          } @else if (workOrdersError()) {
-            <p class="px-5 py-4 text-[13px] text-rose-200">{{ workOrdersError() }}</p>
+          } @else if (maintenanceError()) {
+            <p class="px-5 py-4 text-[13px] text-rose-200">{{ maintenanceError() }}</p>
           } @else if (openWork().length === 0) {
             <p class="px-5 py-5 text-[13px] text-slate-500">Nothing open on this machine.</p>
           } @else {
             <ul class="divide-y divide-slate-800/70">
-              @for (order of openWork(); track order.id) {
+              @for (order of openWork(); track order.workOrderId) {
                 <li>
                   <a
-                    [routerLink]="['/work-orders', order.id]"
+                    [routerLink]="['/work-orders', order.workOrderId]"
                     class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-slate-900/50"
                   >
                     <span class="text-[13px] font-medium text-slate-200">{{ order.title }}</span>
@@ -128,26 +129,30 @@ export class MachineDetailPage implements OnInit {
   private readonly router = inject(Router);
 
   readonly machine = signal<Equipment | null>(null);
-  readonly maintenance = signal<WorkOrder[]>([]);
-  readonly workOrders = signal<WorkOrder[]>([]);
+  readonly maintenance = signal<EquipmentMaintenance[]>([]);
   readonly loadingMachine = signal(true);
   readonly loadingMaintenance = signal(true);
-  readonly loadingWorkOrders = signal(true);
   readonly machineError = signal<string | null>(null);
   readonly maintenanceError = signal<string | null>(null);
-  readonly workOrdersError = signal<string | null>(null);
 
   readonly maintenanceHistory = computed(() =>
-    [...this.maintenance()].sort(
-      (first, second) => Date.parse(second.createdAtUtc) - Date.parse(first.createdAtUtc)
-    )
+    this.maintenance()
+      .filter(
+        (order) =>
+          order.status === 'Dispatched' || order.status === 'Rejected' || order.status === 'Cancelled'
+      )
+      .sort(
+        (first, second) =>
+          Date.parse(second.createdAtUtc) - Date.parse(first.createdAtUtc) ||
+          first.workOrderId.localeCompare(second.workOrderId)
+      )
   );
 
   readonly openWork = computed(() => {
-    const name = this.machine()?.name;
-    return name
-      ? this.workOrders().filter((order) => order.equipmentName === name && order.status !== 'Dispatched')
-      : [];
+    return this.maintenance().filter(
+      (order) =>
+        order.status === 'Draft' || order.status === 'PendingApproval' || order.status === 'Approved'
+    );
   });
 
   ngOnInit(): void {
@@ -156,7 +161,6 @@ export class MachineDetailPage implements OnInit {
       this.machineError.set('We could not find this machine.');
       this.loadingMachine.set(false);
       this.loadingMaintenance.set(false);
-      this.loadingWorkOrders.set(false);
       return;
     }
 
@@ -181,17 +185,6 @@ export class MachineDetailPage implements OnInit {
         this.maintenanceError.set(describeError(error));
       }
     });
-
-    this.api.myWorkOrders().subscribe({
-      next: (orders) => {
-        this.workOrders.set(orders);
-        this.loadingWorkOrders.set(false);
-      },
-      error: (error: unknown) => {
-        this.loadingWorkOrders.set(false);
-        this.workOrdersError.set(describeError(error));
-      }
-    });
   }
 
   when(iso: string): string {
@@ -199,7 +192,9 @@ export class MachineDetailPage implements OnInit {
   }
 
   askAboutMachine(machine: Equipment): void {
-    void this.router.navigate(['/ask'], { queryParams: { question: machine.name } });
+    void this.router.navigate(['/ask'], {
+      queryParams: { question: `What maintenance does ${machine.name} need?` }
+    });
   }
 
   diagnoseMachine(machine: Equipment): void {
