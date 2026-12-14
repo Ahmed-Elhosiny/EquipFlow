@@ -120,6 +120,14 @@ export interface AllowanceRequest {
   reviewedAt: string | null;
 }
 
+export interface AllowanceRequestSummary {
+  id: string;
+  userId: string;
+  requestedAmount: number;
+  reason: string;
+  createdAt: string;
+}
+
 /** Body of the HTTP 402 response (snake_case on the wire, by design in the API). */
 export interface BudgetRefusal {
   type: string;

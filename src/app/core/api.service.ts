@@ -5,6 +5,7 @@ import { API_BASE_URL } from './config';
 import {
   AddSafetyPrerequisiteBody,
   AllowanceRequest,
+  AllowanceRequestSummary,
   AgentRun,
   AnalyzeResponse,
   BudgetSummary,
@@ -51,6 +52,14 @@ export class ApiService {
 
   pendingApprovals(): Observable<WorkOrder[]> {
     return this.http.get<WorkOrder[]>(`${this.base}/api/workorders/pending-approvals`);
+  }
+
+  pendingAllowanceRequests(): Observable<AllowanceRequestSummary[]> {
+    return this.http.get<AllowanceRequestSummary[]>(`${this.base}/api/budgets/increase-requests/pending`);
+  }
+
+  reviewAllowanceRequest(id: string, isApproved: boolean): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/budgets/increase-requests/${id}/review`, { isApproved });
   }
 
   workOrder(id: string): Observable<WorkOrder> {
