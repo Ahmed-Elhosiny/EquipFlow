@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { describeError, ApiService } from '../core/api.service';
 import { DEMO_QUESTIONS } from '../core/config';
 import { DocumentSummary, SearchResponse, SearchResult } from '../core/models';
@@ -228,6 +229,7 @@ import { RichTextComponent } from '../shared/rich-text.component';
 })
 export class AskPage implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly questions = DEMO_QUESTIONS;
 
@@ -250,6 +252,7 @@ export class AskPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.query.set(this.route.snapshot.queryParamMap.get('question') ?? '');
     this.api.documents().subscribe({
       next: (documents) => this.documents.set(documents),
       error: () => this.documents.set([])

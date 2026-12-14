@@ -33,6 +33,14 @@ export class ApiService {
     return this.http.get<Equipment[]>(`${this.base}/api/equipment`);
   }
 
+  equipmentDetail(id: string): Observable<Equipment> {
+    return this.http.get<Equipment>(`${this.base}/api/equipment/${id}`);
+  }
+
+  equipmentMaintenance(id: string): Observable<WorkOrder[]> {
+    return this.http.get<WorkOrder[]>(`${this.base}/api/equipment/${id}/maintenance`);
+  }
+
   // --- Work orders --------------------------------------------------------
 
   myWorkOrders(): Observable<WorkOrder[]> {

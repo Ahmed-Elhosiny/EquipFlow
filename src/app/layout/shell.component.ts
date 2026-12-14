@@ -211,6 +211,13 @@ export class ShellComponent {
       icon: 'M7 3h7l4 4v14H7V3Zm7 1.5V8h3.5M9.5 12h6M9.5 15.5h6M9.5 8.5h2'
     });
 
+    items.push({
+      path: '/machines',
+      label: 'Machines',
+      hint: 'Plant equipment',
+      icon: 'M3 7h18v13H3V7Zm3 0V4h4v3m4 0V4h4v3M7 11h2m3 0h2m3 0h1M7 15h2m3 0h2m3 0h1'
+    });
+
     if (this.auth.canUseAi()) {
       items.push({
         path: '/diagnose',
@@ -234,6 +241,7 @@ export class ShellComponent {
     const url = this.url();
     if (url.startsWith('/ask')) return 'Ask the manuals';
     if (url.startsWith('/diagnose')) return 'Diagnose a fault';
+    if (url.startsWith('/machines')) return 'Machines';
     if (url.startsWith('/work-orders/new')) return 'New work order';
     if (url.startsWith('/work-orders/')) return 'Work order';
     if (url.startsWith('/work-orders')) return this.auth.isSupervisor() ? 'Pending approvals' : 'Work orders';
@@ -245,6 +253,7 @@ export class ShellComponent {
     const url = this.url();
     if (url.startsWith('/ask')) return 'Answers quoted from plant documentation';
     if (url.startsWith('/diagnose')) return 'Guided fault diagnosis';
+    if (url.startsWith('/machines')) return 'Plant equipment';
     if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
     if (url.startsWith('/budget')) return 'Monthly AI allowance';
     return '';

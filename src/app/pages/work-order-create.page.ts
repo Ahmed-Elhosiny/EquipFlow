@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { Equipment } from '../core/models';
 
@@ -148,6 +148,7 @@ import { Equipment } from '../core/models';
 export class WorkOrderCreatePage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly title = signal('');
   readonly symptom = signal('');
@@ -161,6 +162,8 @@ export class WorkOrderCreatePage implements OnInit {
   readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.equipmentName.set(this.route.snapshot.queryParamMap.get('equipment') ?? '');
+    this.assetNumber.set(this.route.snapshot.queryParamMap.get('assetNumber') ?? '');
     this.api.equipment().subscribe({
       next: (items) => this.equipment.set(items),
       error: () => this.equipment.set([])

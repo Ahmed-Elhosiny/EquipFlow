@@ -29,6 +29,14 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/work-orders.page').then((module) => module.WorkOrdersPage)
       },
       {
+        path: 'machines',
+        loadComponent: () => import('./pages/machines.page').then((module) => module.MachinesPage)
+      },
+      {
+        path: 'machines/:id',
+        loadComponent: () => import('./pages/machine-detail.page').then((module) => module.MachineDetailPage)
+      },
+      {
         path: 'work-orders/new',
         canActivate: [roleGuard([...AI_ROLES])],
         loadComponent: () => import('./pages/work-order-create.page').then((module) => module.WorkOrderCreatePage)

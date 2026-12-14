@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
 import { DEMO_SYMPTOM } from '../core/config';
@@ -369,6 +369,7 @@ interface PipelineStep {
 })
 export class DiagnosePage implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   readonly example = DEMO_SYMPTOM;
@@ -476,6 +477,11 @@ export class DiagnosePage implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    const machine = this.route.snapshot.queryParamMap.get('machine');
+    if (machine) {
+      this.equipmentHint.set(machine);
+    }
+
     this.api.equipment().subscribe({
       next: (items) => this.equipment.set(items),
       error: () => this.equipment.set([])
