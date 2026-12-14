@@ -46,7 +46,7 @@ import { StatusBadgeComponent } from '../shared/status-badge.component';
 
         <section class="panel overflow-hidden">
           <div class="border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
-            <h2 class="text-sm font-semibold text-slate-100">Maintenance history</h2>
+            <h2 class="text-sm font-semibold text-slate-100">Past work on this machine</h2>
             <p class="mt-0.5 text-[11px] text-slate-500">Raised on this machine</p>
           </div>
           @if (loadingMaintenance()) {
@@ -57,7 +57,7 @@ import { StatusBadgeComponent } from '../shared/status-badge.component';
           } @else if (maintenanceError()) {
             <p class="px-5 py-4 text-[13px] text-rose-200">{{ maintenanceError() }}</p>
           } @else if (maintenanceHistory().length === 0) {
-            <p class="px-5 py-5 text-[13px] text-slate-500">No maintenance recorded on this machine yet.</p>
+            <p class="px-5 py-5 text-[13px] text-slate-500">No completed work on this machine yet.</p>
           } @else {
             <ul class="divide-y divide-slate-800/70">
               @for (order of maintenanceHistory(); track order.workOrderId) {
