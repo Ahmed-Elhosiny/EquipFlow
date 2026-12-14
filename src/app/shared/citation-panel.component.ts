@@ -12,9 +12,11 @@ import { SearchResult } from '../core/models';
     <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <div class="flex items-center justify-between gap-2">
         <p class="eyebrow">Source document</p>
-        <span class="rounded-full border px-2 py-0.5 text-[10px] font-medium" [class]="matchClass()">
-          {{ matchLabel() }}
-        </span>
+        @if (showMatch()) {
+          <span class="rounded-full border px-2 py-0.5 text-[10px] font-medium" [class]="matchClass()">
+            {{ matchLabel() }}
+          </span>
+        }
       </div>
 
       <p class="mt-2 text-sm font-medium leading-snug text-slate-100">{{ result().citation.documentTitle }}</p>
@@ -41,6 +43,7 @@ import { SearchResult } from '../core/models';
 export class CitationPanelComponent {
   readonly result = input.required<SearchResult>();
   readonly showSampleLabel = input(true);
+  readonly showMatch = input(true);
 
   readonly page = computed(() => {
     const page = this.result().citation.page;

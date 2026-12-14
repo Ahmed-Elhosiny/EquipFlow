@@ -206,6 +206,33 @@ export interface Equipment {
   line: string | null;
 }
 
+export interface ChatCitation {
+  documentTitle: string;
+  section: string | null;
+  page: number | null;
+}
+
+export interface ChatAnswer {
+  conversationId: string;
+  answer: string;
+  citations: ChatCitation[];
+  isRefusal?: boolean;
+  refusalReason?: string | null;
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+  citations?: ChatCitation[];
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messageCount: number;
+}
+
 export interface DocumentSummary {
   id: string;
   title: string;

@@ -9,6 +9,8 @@ import {
   AgentRun,
   AnalyzeResponse,
   BudgetSummary,
+  ChatAnswer,
+  ConversationSummary,
   CreateWorkOrderBody,
   DocumentSummary,
   EquipmentMaintenance,
@@ -128,6 +130,24 @@ export class ApiService {
 
   myAllowanceRequests(): Observable<AllowanceRequest[]> {
     return this.http.get<AllowanceRequest[]>(`${this.base}/api/budgets/me/increase-requests`);
+  }
+
+  // --- Chat ---------------------------------------------------------------
+
+  askManualQuestion(question: string, conversationId?: string): Observable<ChatAnswer> {
+    return this.http.post<ChatAnswer>(`${this.base}/api/chat/ask`, {
+      question,
+      conversationId: conversationId ?? null
+    });
+  }
+
+  /** shortcut: loose return type, no screen reads the detail yet; type it when one does. */
+  getConversation(id: string): Observable<unknown> {
+    return this.http.get<unknown>(`${this.base}/api/conversations/${id}`);
+  }
+
+  listConversations(): Observable<ConversationSummary[]> {
+    return this.http.get<ConversationSummary[]>(`${this.base}/api/conversations`);
   }
 
   // --- Agentic workflow ---------------------------------------------------
