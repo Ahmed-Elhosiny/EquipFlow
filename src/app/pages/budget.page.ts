@@ -28,7 +28,7 @@ import { AllowanceRequest, BudgetSummary, RunHistory } from '../core/models';
           <p class="eyebrow">THIS MONTH</p>
           <h1 class="page-title mt-1">Monthly allowance</h1>
           <p class="page-sub max-w-2xl">
-            See how much allowance remains for maintenance help this month.
+            How much is left, and what has been used so far.
           </p>
         </div>
         <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()">
