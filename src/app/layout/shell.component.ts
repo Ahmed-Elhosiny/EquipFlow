@@ -230,7 +230,7 @@ export class ShellComponent {
     items.push({
       path: '/budget',
       label: 'Usage',
-      hint: 'Monthly AI allowance',
+      hint: 'Monthly allowance',
       icon: 'M3.5 7.5h17v10h-17v-10Zm0 3.5h17M7 14.5h2.5'
     });
 
@@ -245,7 +245,7 @@ export class ShellComponent {
     if (url.startsWith('/work-orders/new')) return 'New work order';
     if (url.startsWith('/work-orders/')) return 'Work order';
     if (url.startsWith('/work-orders')) return this.auth.isSupervisor() ? 'Pending approvals' : 'Work orders';
-    if (url.startsWith('/budget')) return 'Monthly AI allowance';
+    if (url.startsWith('/budget')) return 'Monthly allowance';
     return 'EquipFlow';
   });
 
@@ -255,7 +255,7 @@ export class ShellComponent {
     if (url.startsWith('/diagnose')) return 'Guided fault diagnosis';
     if (url.startsWith('/machines')) return 'Plant equipment';
     if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
-    if (url.startsWith('/budget')) return 'Monthly AI allowance';
+    if (url.startsWith('/budget')) return 'What is left for maintenance help this month.';
     return '';
   });
 

@@ -26,7 +26,7 @@ import { AllowanceRequest, BudgetSummary, RunHistory } from '../core/models';
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p class="eyebrow">THIS MONTH</p>
-          <h1 class="page-title mt-1">Monthly assistance allowance</h1>
+          <h1 class="page-title mt-1">Monthly allowance</h1>
           <p class="page-sub max-w-2xl">
             See how much allowance remains for maintenance help this month.
           </p>
@@ -144,12 +144,20 @@ import { AllowanceRequest, BudgetSummary, RunHistory } from '../core/models';
           id="allowance-request"
           tabindex="-1"
           class="panel panel-pad scroll-mt-24"
+          [class.h-fit]="requestSent()"
           aria-labelledby="request-panel-title"
         >
           @if (requestSent()) {
             <div class="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3" role="status">
               <h2 id="request-panel-title" class="text-sm font-semibold text-emerald-200">Request sent</h2>
               <p class="mt-1 text-[12px] text-emerald-100/70">Your supervisor will see it in their approvals.</p>
+              <button
+                type="button"
+                class="mt-3 text-xs font-medium text-emerald-200 underline underline-offset-4 hover:text-emerald-100"
+                (click)="askForAnotherRequest()"
+              >
+                Ask for another
+              </button>
             </div>
           } @else {
             <h2 id="request-panel-title" class="text-sm font-semibold text-slate-100">Ask for more allowance</h2>
@@ -424,13 +432,38 @@ export class BudgetPage implements OnInit, OnDestroy {
   }
 
   statusLabel(status: string): string {
-    return status === 'Success' ? 'Completed' : 'Review needed';
+    switch (status) {
+      case 'Success':
+      case 'Completed':
+        return 'Completed';
+      case 'Reserved':
+        return 'Running';
+      case 'Failed':
+        return 'Review needed';
+      default:
+        return '—';
+    }
   }
 
   statusClass(status: string): string {
-    return status === 'Success'
-      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-      : 'border-amber-400/40 bg-amber-400/10 text-amber-200';
+    switch (status) {
+      case 'Success':
+      case 'Completed':
+        return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      case 'Reserved':
+        return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      case 'Failed':
+        return 'border-amber-400/40 bg-amber-400/10 text-amber-200';
+      default:
+        return 'border-slate-600/60 bg-slate-800/60 text-slate-300';
+    }
+  }
+
+  askForAnotherRequest(): void {
+    this.requestedAmount.set(null);
+    this.requestReason.set('');
+    this.requestError.set(null);
+    this.requestSent.set(false);
   }
 
   durationFor(runId: string): string {
