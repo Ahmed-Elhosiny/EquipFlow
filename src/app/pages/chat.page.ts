@@ -219,6 +219,10 @@ export class ChatPage {
         map((params) => params.get('id')),
         distinctUntilChanged(),
         switchMap((id) => {
+          if (id && id === this.conversationId && this.turns().length > 0) {
+            return of(null);
+          }
+
           this.conversationId = id;
           this.query.set('');
           this.turns.set([]);
@@ -309,14 +313,14 @@ export class ChatPage {
           return;
         }
         this.conversationId = answer.conversationId;
-        if (this.route.snapshot.paramMap.get('id') !== answer.conversationId) {
-          void this.router.navigate(['/chat', answer.conversationId], { replaceUrl: true });
-        }
         this.loadConversations();
         this.turns.update((turns) => [
           ...turns,
           { role: 'assistant', content: answer.answer, citations: answer.citations.map(toSearchResult) }
         ]);
+        if (this.route.snapshot.paramMap.get('id') !== answer.conversationId) {
+          void this.router.navigate(['/chat', answer.conversationId], { replaceUrl: true });
+        }
       },
       error: (error: unknown) => {
         this.pending.set(false);
@@ -365,7 +369,13 @@ function storedCitations(message: ConversationMessage): SearchResult[] {
     return [];
   }
 
-  const metadata: unknown = JSON.parse(message.metadata);
+  let metadata: unknown;
+  try {
+    metadata = JSON.parse(message.metadata);
+  } catch {
+    return [];
+  }
+
   if (!isRecord(metadata) || !Array.isArray(metadata['citations'])) {
     return [];
   }
