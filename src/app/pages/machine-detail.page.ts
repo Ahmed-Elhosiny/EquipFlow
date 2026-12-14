@@ -32,7 +32,7 @@ import { StatusBadgeComponent } from '../shared/status-badge.component';
               <h1 class="page-title">{{ item.name }}</h1>
               <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-500">
                 <span>Asset number <span class="font-mono text-slate-300">{{ item.serialNumber || '—' }}</span></span>
-                <span>Line <span class="text-slate-300">{{ item.line || '—' }}</span></span>
+                <span class="text-slate-300">{{ item.line || '—' }}</span>
               </div>
             </div>
             @if (auth.canUseAi()) {
@@ -47,7 +47,7 @@ import { StatusBadgeComponent } from '../shared/status-badge.component';
         <section class="panel overflow-hidden">
           <div class="border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
             <h2 class="text-sm font-semibold text-slate-100">Past work on this machine</h2>
-            <p class="mt-0.5 text-[11px] text-slate-500">Raised on this machine</p>
+            <p class="mt-0.5 text-[11px] text-slate-500">Finished jobs, and requests that were turned down.</p>
           </div>
           @if (loadingMaintenance()) {
             <div class="space-y-3 px-5 py-4" role="status" aria-busy="true" aria-label="Loading maintenance history">

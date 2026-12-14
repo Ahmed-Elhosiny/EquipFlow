@@ -13,7 +13,7 @@ import { Equipment } from '../core/models';
       <header>
         <p class="eyebrow">Plant equipment</p>
         <h1 class="page-title mt-1">Machines</h1>
-        <p class="page-sub max-w-2xl">Find a machine to see its maintenance history and open work.</p>
+        <p class="page-sub max-w-2xl">Find a machine to see the work done on it and what is still open.</p>
       </header>
 
       <section class="panel panel-pad">
