@@ -1,11 +1,9 @@
 import { ApprovalActionType, WorkOrderStatus } from './models';
+import { DEMO_ACCOUNTS } from './config';
 
-const SEEDED_ACTORS: Record<string, string> = {
-  '00000000-0000-0000-0000-000000000001': 'Technician',
-  '00000000-0000-0000-0000-000000000002': 'Engineer',
-  '00000000-0000-0000-0000-000000000003': 'Manager',
-  '00000000-0000-0000-0000-000000000004': 'Supervisor'
-};
+const SEEDED_ACTORS: Record<string, string> = Object.fromEntries(
+  DEMO_ACCOUNTS.map((account) => [account.userId.toLowerCase(), account.role])
+);
 
 export function shortId(id: string | null | undefined, length = 8): string {
   if (!id) {
@@ -30,6 +28,10 @@ export function actorLabel(userId: string | null | undefined, currentUserId?: st
   }
 
   return 'Plant team member';
+}
+
+export function allowanceRequesterName(userId: string): string {
+  return DEMO_ACCOUNTS.find((account) => account.userId.toLowerCase() === userId.toLowerCase())?.username ?? 'Another user';
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
@@ -148,6 +150,8 @@ export function statusStyle(status: WorkOrderStatus | string | null | undefined)
       return { label: 'Draft', badge: 'border-slate-600/60 bg-slate-800/60 text-slate-300', dot: 'bg-slate-400' };
     case 'PendingApproval':
       return { label: 'Pending approval', badge: 'border-sky-500/40 bg-sky-500/10 text-sky-200', dot: 'bg-sky-400' };
+    case 'Pending':
+      return { label: 'Waiting for approval', badge: 'border-sky-500/40 bg-sky-500/10 text-sky-200', dot: 'bg-sky-400' };
     case 'Approved':
       return { label: 'Approved', badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200', dot: 'bg-emerald-400' };
     case 'Rejected':

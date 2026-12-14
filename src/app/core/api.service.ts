@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from './config';
 import {
   AddSafetyPrerequisiteBody,
+  AllowanceRequest,
+  AllowanceRequestSummary,
   AgentRun,
   AnalyzeResponse,
   BudgetSummary,
@@ -50,6 +52,14 @@ export class ApiService {
 
   pendingApprovals(): Observable<WorkOrder[]> {
     return this.http.get<WorkOrder[]>(`${this.base}/api/workorders/pending-approvals`);
+  }
+
+  pendingAllowanceRequests(): Observable<AllowanceRequestSummary[]> {
+    return this.http.get<AllowanceRequestSummary[]>(`${this.base}/api/budgets/increase-requests/pending`);
+  }
+
+  reviewAllowanceRequest(id: string, isApproved: boolean): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/budgets/increase-requests/${id}/review`, { isApproved });
   }
 
   workOrder(id: string): Observable<WorkOrder> {
@@ -112,6 +122,14 @@ export class ApiService {
     return this.http.get<BudgetSummary>(`${this.base}/api/budget/me`);
   }
 
+  requestAllowance(amount: number, reason: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/budgets/me/increase-request`, { amount, reason });
+  }
+
+  myAllowanceRequests(): Observable<AllowanceRequest[]> {
+    return this.http.get<AllowanceRequest[]>(`${this.base}/api/budgets/me/increase-requests`);
+  }
+
   // --- Agentic workflow ---------------------------------------------------
 
   /**
@@ -151,7 +169,7 @@ export function describeError(error: unknown): string {
   }
 
   if (error.status === 402) {
-    return 'The monthly AI allowance is used up. It resets on the first of the month.';
+    return "This month's allowance for maintenance help is used up. It renews on the first of the month.";
   }
 
   if (error.status === 400) {
@@ -174,7 +192,7 @@ export function describeError(error: unknown): string {
     return 'Maintenance services are temporarily unavailable. Try again shortly.';
   }
 
-  return 'We could not complete that action. Please try again. If the problem continues, contact your site manager.';
+  return 'We could not complete that action. Please try again. If the problem continues, contact your supervisor.';
 }
 
 /** Reads a 402 body into the structured refusal the API defines. */

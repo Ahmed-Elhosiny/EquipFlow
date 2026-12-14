@@ -1,23 +1,34 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ApiService, describeError } from '../core/api.service';
-import { formatDateTime, formatDuration, formatMoney, formatRelative } from '../core/format';
-import { BudgetSummary, RunHistory } from '../core/models';
+import { formatDateTime, formatDuration, formatMoney, formatRelative, statusStyle } from '../core/format';
+import { AllowanceRequest, BudgetSummary, RunHistory } from '../core/models';
 
 @Component({
   selector: 'app-budget-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p class="eyebrow">THIS MONTH</p>
-          <h1 class="page-title mt-1">Monthly AI allowance</h1>
+          <h1 class="page-title mt-1">Monthly allowance</h1>
           <p class="page-sub max-w-2xl">
-            See how much of this month's allowance remains for AI-assisted maintenance jobs.
+            See how much allowance remains for maintenance help this month.
           </p>
         </div>
         <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()">
@@ -93,19 +104,19 @@ import { BudgetSummary, RunHistory } from '../core/models';
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">1</span>
                 <p class="text-[12.5px] leading-relaxed text-slate-400">
-                  AI-assisted jobs use part of the monthly allowance.
+                  Maintenance help uses part of the monthly allowance.
                 </p>
               </li>
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">2</span>
                 <p class="text-[12.5px] leading-relaxed text-slate-400">
-                  An estimate is set aside before a job begins.
+                  Some allowance is set aside before work begins.
                 </p>
               </li>
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">3</span>
                 <p class="text-[12.5px] leading-relaxed text-slate-400">
-                  Unused allowance is returned if a job cannot be completed.
+                  Unused allowance is returned if work cannot be completed.
                 </p>
               </li>
             </ol>
@@ -114,31 +125,134 @@ import { BudgetSummary, RunHistory } from '../core/models';
               <div class="mt-4 rounded-xl border border-rose-500/25 bg-rose-950/20 p-3">
                 <p class="text-[12px] font-medium text-rose-200">Allowance used up</p>
                 <p class="mt-1 text-[11.5px] leading-relaxed text-rose-200/70">
-                  New AI-assisted jobs cannot start until the monthly allowance resets on the first of the month.
+                  New maintenance help cannot start until your allowance renews on the first of the month.
                 </p>
-                <a routerLink="/diagnose" class="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-rose-200 hover:text-rose-100">
-                  Start diagnosis <span aria-hidden="true">→</span>
-                </a>
+                <button
+                  type="button"
+                  class="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-rose-200 hover:text-rose-100"
+                  (click)="focusRequestPanel()"
+                >
+                  Ask for more allowance <span aria-hidden="true">→</span>
+                </button>
               </div>
             }
           </section>
         </div>
+
+        <section
+          #requestPanel
+          id="allowance-request"
+          tabindex="-1"
+          class="panel panel-pad scroll-mt-24"
+          [class.h-fit]="requestSent()"
+          aria-labelledby="request-panel-title"
+        >
+          @if (requestSent()) {
+            <div class="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3" role="status">
+              <h2 id="request-panel-title" class="text-sm font-semibold text-emerald-200">Request sent</h2>
+              <p class="mt-1 text-[12px] text-emerald-100/70">Your supervisor will see it in their approvals.</p>
+              <button
+                type="button"
+                class="mt-3 text-xs font-medium text-emerald-200 underline underline-offset-4 hover:text-emerald-100"
+                (click)="askForAnotherRequest()"
+              >
+                Ask for another
+              </button>
+            </div>
+          } @else {
+            <h2 id="request-panel-title" class="text-sm font-semibold text-slate-100">Ask for more allowance</h2>
+            <p class="mt-1 text-[12px] leading-relaxed text-slate-400">
+              Send a request to your supervisor if this month's allowance is not enough.
+            </p>
+            <form class="mt-4 space-y-4" (ngSubmit)="submitRequest()">
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="request-amount">How much more</label>
+                  <input
+                    id="request-amount"
+                    name="requestedAmount"
+                    class="input"
+                    type="number"
+                    min="0"
+                    step="any"
+                    inputmode="decimal"
+                    required
+                    [ngModel]="requestedAmount()"
+                    (ngModelChange)="requestedAmount.set($event)"
+                  />
+                </div>
+                <div>
+                  <label class="label" for="request-reason">Why you need it</label>
+                  <input
+                    id="request-reason"
+                    name="requestReason"
+                    class="input"
+                    type="text"
+                    maxlength="500"
+                    required
+                    [ngModel]="requestReason()"
+                    (ngModelChange)="requestReason.set($event)"
+                  />
+                </div>
+              </div>
+              @if (requestError()) {
+                <p class="text-sm text-rose-300" role="alert">{{ requestError() }}</p>
+              }
+              <button type="submit" class="btn-primary" [disabled]="!canSubmit() || submitting()">
+                {{ submitting() ? 'Sending…' : 'Send request' }}
+              </button>
+            </form>
+          }
+        </section>
+
+        <section class="panel overflow-hidden" aria-labelledby="requests-title">
+          <div class="border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
+            <h2 id="requests-title" class="text-sm font-semibold text-slate-100">Your requests</h2>
+          </div>
+
+          @if (requestsError()) {
+            <p class="px-5 py-4 text-sm text-rose-300" role="alert">{{ requestsError() }}</p>
+          } @else if (requestsLoading()) {
+            <p class="px-5 py-4 text-sm text-slate-400" role="status">Loading your requests…</p>
+          } @else if (requests().length === 0) {
+            <p class="px-5 py-6 text-sm text-slate-400">You have not asked for more allowance yet.</p>
+          } @else {
+            <ul class="divide-y divide-slate-800/70">
+              @for (request of requests(); track request.id) {
+                <li class="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
+                  <div class="min-w-0 flex-1">
+                    <p class="font-mono text-sm font-medium text-slate-100">{{ money(request.requestedAmount) }}</p>
+                    <p class="mt-1 whitespace-pre-wrap break-words text-[12px] text-slate-400">{{ request.reason }}</p>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <time class="text-[11px] text-slate-500" [attr.datetime]="request.createdAt">
+                      {{ formatDate(request.createdAt) }}
+                    </time>
+                    <span class="rounded-full border px-2.5 py-1 text-[10px] font-medium" [class]="requestStatusStyle(request.status).badge">
+                      {{ requestStatusStyle(request.status).label }}
+                    </span>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
 
         <!-- Recent use -->
         <section class="panel overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
             <div>
               <p class="text-sm font-semibold text-slate-100">Recent use</p>
-              <p class="text-[11px] text-slate-500">AI-assisted jobs</p>
+              <p class="text-[11px] text-slate-500">Maintenance help</p>
             </div>
             <span class="font-mono text-[11px] text-slate-500">{{ summary.recentRuns.length }} entries</span>
           </div>
 
           @if (summary.recentRuns.length === 0) {
             <div class="px-5 py-12 text-center">
-              <p class="text-sm font-medium text-slate-300">No AI assistance used yet</p>
+              <p class="text-sm font-medium text-slate-300">No maintenance help used yet</p>
               <p class="mx-auto mt-1 max-w-md text-[12.5px] leading-relaxed text-slate-500">
-                Allowance use from maintenance jobs will appear here.
+                Allowance used for maintenance help will appear here.
               </p>
             </div>
           } @else {
@@ -164,12 +278,42 @@ import { BudgetSummary, RunHistory } from '../core/models';
 })
 export class BudgetPage implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly budget = signal<BudgetSummary | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly runDurations = signal<Record<string, string>>({});
+  readonly allowanceRequests = signal<AllowanceRequest[]>([]);
+  readonly requestsLoading = signal(true);
+  readonly requestsError = signal<string | null>(null);
+  readonly requestedAmount = signal<number | null>(null);
+  readonly requestReason = signal('');
+  readonly requestError = signal<string | null>(null);
+  readonly requestSent = signal(false);
+  readonly submitting = signal(false);
+  readonly canSubmit = computed(() => {
+    const amount = this.requestedAmount();
+    return amount !== null && amount > 0 && this.requestReason().trim().length > 0;
+  });
+  readonly requests = computed(() =>
+    [...this.allowanceRequests()].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
+  );
   private durationSubscriptions = new Subscription();
+  private readonly pageSubscriptions = new Subscription();
+  private requestPanelElement: ElementRef<HTMLElement> | null = null;
+  private focusRequestWhenRendered = false;
+
+  @ViewChild('requestPanel')
+  set requestPanel(element: ElementRef<HTMLElement> | undefined) {
+    this.requestPanelElement = element ?? null;
+    if (element && this.focusRequestWhenRendered) {
+      this.focusRequestWhenRendered = false;
+      this.focusRequestPanel();
+    }
+  }
 
   readonly runs = computed(() =>
     [...(this.budget()?.recentRuns ?? [])].sort(
@@ -186,11 +330,22 @@ export class BudgetPage implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    this.pageSubscriptions.add(
+      this.route.fragment.subscribe((fragment) => {
+        if (fragment === 'allowance-request') {
+          this.focusRequestWhenRendered = true;
+          if (this.requestPanelElement) {
+            this.focusRequestPanel();
+          }
+        }
+      })
+    );
     this.load();
   }
 
   ngOnDestroy(): void {
     this.durationSubscriptions.unsubscribe();
+    this.pageSubscriptions.unsubscribe();
   }
 
   load(): void {
@@ -199,6 +354,7 @@ export class BudgetPage implements OnInit, OnDestroy {
     this.runDurations.set({});
     this.loading.set(true);
     this.error.set(null);
+    this.loadRequests();
 
     this.api.myBudget().subscribe({
       next: (summary) => {
@@ -213,8 +369,58 @@ export class BudgetPage implements OnInit, OnDestroy {
     });
   }
 
+  submitRequest(): void {
+    if (this.submitting()) {
+      return;
+    }
+    if (!this.canSubmit()) {
+      this.requestError.set('Enter an amount above zero and explain why you need it.');
+      return;
+    }
+
+    const amount = this.requestedAmount();
+    if (amount === null) {
+      this.requestError.set('Enter an amount above zero and explain why you need it.');
+      return;
+    }
+
+    this.requestError.set(null);
+    this.submitting.set(true);
+    this.api.requestAllowance(amount, this.requestReason().trim()).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.requestSent.set(true);
+        this.loadRequests();
+      },
+      error: (error: unknown) => {
+        this.submitting.set(false);
+        this.requestError.set(describeError(error));
+      }
+    });
+  }
+
+  focusRequestPanel(): void {
+    const panel = this.requestPanelElement?.nativeElement;
+    if (!panel) {
+      this.focusRequestWhenRendered = true;
+      return;
+    }
+
+    this.focusRequestWhenRendered = false;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    panel.focus({ preventScroll: true });
+  }
+
   money(value: number): string {
     return formatMoney(value);
+  }
+
+  formatDate(value: string): string {
+    return formatDateTime(value);
+  }
+
+  requestStatusStyle(status: AllowanceRequest['status']) {
+    return statusStyle(status);
   }
 
   share(value: number): number {
@@ -226,13 +432,38 @@ export class BudgetPage implements OnInit, OnDestroy {
   }
 
   statusLabel(status: string): string {
-    return status === 'Success' ? 'Completed' : 'Review needed';
+    switch (status) {
+      case 'Success':
+      case 'Completed':
+        return 'Completed';
+      case 'Reserved':
+        return 'Running';
+      case 'Failed':
+        return 'Review needed';
+      default:
+        return '—';
+    }
   }
 
   statusClass(status: string): string {
-    return status === 'Success'
-      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-      : 'border-amber-400/40 bg-amber-400/10 text-amber-200';
+    switch (status) {
+      case 'Success':
+      case 'Completed':
+        return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      case 'Reserved':
+        return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      case 'Failed':
+        return 'border-amber-400/40 bg-amber-400/10 text-amber-200';
+      default:
+        return 'border-slate-600/60 bg-slate-800/60 text-slate-300';
+    }
+  }
+
+  askForAnotherRequest(): void {
+    this.requestedAmount.set(null);
+    this.requestReason.set('');
+    this.requestError.set(null);
+    this.requestSent.set(false);
   }
 
   durationFor(runId: string): string {
@@ -262,5 +493,20 @@ export class BudgetPage implements OnInit, OnDestroy {
         })
       );
     }
+  }
+
+  private loadRequests(): void {
+    this.requestsLoading.set(true);
+    this.requestsError.set(null);
+    this.api.myAllowanceRequests().subscribe({
+      next: (requests) => {
+        this.allowanceRequests.set(requests);
+        this.requestsLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.requestsLoading.set(false);
+        this.requestsError.set(describeError(error));
+      }
+    });
   }
 }
