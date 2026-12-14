@@ -99,7 +99,7 @@ interface Step {
             <section class="panel overflow-hidden">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
                 <div class="flex items-center gap-2.5">
-                  <p class="text-sm font-semibold text-slate-100">Safety prerequisites</p>
+                  <p class="text-sm font-semibold text-slate-100">Safety steps</p>
                   <span
                     class="rounded-full border px-2 py-0.5 font-mono text-[11px]"
                     [class]="
@@ -184,7 +184,7 @@ interface Step {
               @if (canEditPrerequisites()) {
                 <form class="flex flex-wrap items-end gap-2 border-t border-slate-800/80 bg-slate-950/40 px-5 py-3" (submit)="addPrerequisite($event)">
                   <div class="min-w-[14rem] flex-1">
-                    <label class="label" for="prereq">Add a prerequisite</label>
+                    <label class="label" for="prereq">Add a safety step</label>
                     <input
                       id="prereq"
                       class="input h-9 py-1.5 text-[13px]"
@@ -262,7 +262,8 @@ interface Step {
                     </p>
                   } @else if (mandatoryPending() > 0) {
                     <p class="text-[11px] leading-relaxed text-amber-200/80">
-                      {{ mandatoryPending() }} required safety step(s) still need to be completed.
+                      {{ mandatoryPending() }} required safety step{{ mandatoryPending() === 1 ? '' : 's' }} still
+                      {{ mandatoryPending() === 1 ? 'needs' : 'need' }} to be completed.
                     </p>
                   }
                 }
@@ -598,7 +599,7 @@ export class WorkOrderDetailPage implements OnInit {
     }), () => {
       this.newPrerequisite.set('');
       this.newPrerequisiteMandatory.set(true);
-      return 'Prerequisite added.';
+      return 'Safety step added.';
     });
   }
 
@@ -610,7 +611,7 @@ export class WorkOrderDetailPage implements OnInit {
     const note = this.note(item.id).trim();
     this.run('Completing safety step', this.api.completeSafetyPrerequisite(this.workOrderId, item.id, note || null), () => {
       this.setNote(item.id, '');
-      return 'Safety prerequisite marked complete.';
+      return 'Safety step marked complete.';
     });
   }
 

@@ -201,7 +201,7 @@ import { RichTextComponent } from '../shared/rich-text.component';
             <div class="flex items-center justify-between">
               <p class="eyebrow">Plant documentation</p>
               @if (documents().length > 0) {
-                <span class="font-mono text-[11px] text-slate-500">{{ documents().length }} docs</span>
+                <span class="font-mono text-[11px] text-slate-500">{{ documents().length }} documents</span>
               }
             </div>
             @if (documents().length === 0) {
@@ -214,7 +214,7 @@ import { RichTextComponent } from '../shared/rich-text.component';
                   <li class="leading-tight">
                     <p class="text-[13px] font-medium text-slate-200">{{ document.title }}</p>
                     <p class="mt-0.5 text-[11px] text-slate-500">
-                      {{ document.type }} · v{{ document.version }} · {{ document.format }}
+                      {{ documentTypeLabel(document.type) }} · v{{ document.version }} · {{ document.format }}
                     </p>
                   </li>
                 }
@@ -258,6 +258,23 @@ export class AskPage implements OnInit {
 
   valueOf(event: Event): string {
     return (event.target as HTMLTextAreaElement).value;
+  }
+
+  documentTypeLabel(type: string): string {
+    switch (type) {
+      case 'EquipmentManual':
+        return 'Equipment manual';
+      case 'SOP':
+        return 'SOP';
+      case 'SafetyProcedure':
+        return 'Safety procedure';
+      case 'TroubleshootingGuide':
+        return 'Troubleshooting guide';
+      case 'MaintenanceGuide':
+        return 'Maintenance guide';
+      default:
+        return type;
+    }
   }
 
   onEnter(event: Event): void {

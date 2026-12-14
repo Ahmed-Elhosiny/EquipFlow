@@ -10,7 +10,12 @@ import { SearchResult } from '../core/models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-      <p class="eyebrow">Source document</p>
+      <div class="flex items-center justify-between gap-2">
+        <p class="eyebrow">Source document</p>
+        <span class="rounded-full border px-2 py-0.5 text-[10px] font-medium" [class]="matchClass()">
+          {{ matchLabel() }}
+        </span>
+      </div>
 
       <p class="mt-2 text-sm font-medium leading-snug text-slate-100">{{ result().citation.documentTitle }}</p>
 
@@ -40,5 +45,20 @@ export class CitationPanelComponent {
   readonly page = computed(() => {
     const page = this.result().citation.page;
     return page === null || page === undefined ? '—' : String(page);
+  });
+
+  readonly matchLabel = computed(() => {
+    const score = this.result().score;
+    return score >= 0.8 ? 'Strong match' : score >= 0.6 ? 'Good match' : 'Possible match';
+  });
+
+  readonly matchClass = computed(() => {
+    const score = this.result().score;
+    if (score >= 0.8) {
+      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+    }
+    return score >= 0.6
+      ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+      : 'border-slate-700 bg-slate-800/60 text-slate-300';
   });
 }

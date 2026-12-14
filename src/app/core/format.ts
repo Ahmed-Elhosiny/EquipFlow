@@ -1,10 +1,10 @@
 import { ApprovalActionType, WorkOrderStatus } from './models';
 
 const SEEDED_ACTORS: Record<string, string> = {
-  '00000000-0000-0000-0000-000000000001': 'technician',
-  '00000000-0000-0000-0000-000000000002': 'engineer',
-  '00000000-0000-0000-0000-000000000003': 'manager',
-  '00000000-0000-0000-0000-000000000004': 'supervisor'
+  '00000000-0000-0000-0000-000000000001': 'Technician',
+  '00000000-0000-0000-0000-000000000002': 'Engineer',
+  '00000000-0000-0000-0000-000000000003': 'Manager',
+  '00000000-0000-0000-0000-000000000004': 'Supervisor'
 };
 
 export function shortId(id: string | null | undefined, length = 8): string {

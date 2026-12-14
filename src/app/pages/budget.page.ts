@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ApiService, describeError } from '../core/api.service';
-import { formatDateTime, formatMoney, formatRelative } from '../core/format';
-import { BudgetSummary } from '../core/models';
+import { formatDateTime, formatDuration, formatMoney, formatRelative } from '../core/format';
+import { BudgetSummary, RunHistory } from '../core/models';
 
 @Component({
   selector: 'app-budget-page',
@@ -13,7 +14,7 @@ import { BudgetSummary } from '../core/models';
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="eyebrow">Monthly AI allowance</p>
+          <p class="eyebrow">THIS MONTH</p>
           <h1 class="page-title mt-1">Monthly AI allowance</h1>
           <p class="page-sub max-w-2xl">
             See how much of this month's allowance remains for AI-assisted maintenance jobs.
@@ -126,9 +127,9 @@ import { BudgetSummary } from '../core/models';
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
             <div>
               <p class="text-sm font-semibold text-slate-100">Recent use</p>
-              <p class="text-[11px] text-slate-500">Allowance used by recent maintenance jobs</p>
+              <p class="text-[11px] text-slate-500">AI-assisted jobs</p>
             </div>
-            <span class="font-mono text-[11px] text-slate-500">{{ summary.recentRuns.length }} rows</span>
+            <span class="font-mono text-[11px] text-slate-500">{{ summary.recentRuns.length }} entries</span>
           </div>
 
           @if (summary.recentRuns.length === 0) {
@@ -142,11 +143,11 @@ import { BudgetSummary } from '../core/models';
             <ul class="divide-y divide-slate-800/70">
               @for (run of runs(); track run.runId + $index) {
                 <li class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3">
-                  <span class="text-[12.5px] text-slate-200">Maintenance assistance</span>
                   <span class="text-[11px] text-slate-500" [title]="run.timestamp">{{ when(run.timestamp) }}</span>
+                  <span class="text-[11px] text-slate-500">{{ durationFor(run.runId) }}</span>
                   <span class="ml-auto flex items-center gap-3 font-mono text-[11px]">
                     <span class="text-amber-200">Used {{ money(run.actualCost) }}</span>
-                    <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">
+                    <span class="rounded-full border px-2 py-0.5 text-[10px]" [class]="statusClass(run.status)">
                       {{ statusLabel(run.status) }}
                     </span>
                   </span>
@@ -159,12 +160,14 @@ import { BudgetSummary } from '../core/models';
     </div>
   `
 })
-export class BudgetPage implements OnInit {
+export class BudgetPage implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
 
   readonly budget = signal<BudgetSummary | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly runDurations = signal<Record<string, string>>({});
+  private durationSubscriptions = new Subscription();
 
   readonly runs = computed(() =>
     [...(this.budget()?.recentRuns ?? [])].sort(
@@ -184,7 +187,14 @@ export class BudgetPage implements OnInit {
     this.load();
   }
 
+  ngOnDestroy(): void {
+    this.durationSubscriptions.unsubscribe();
+  }
+
   load(): void {
+    this.durationSubscriptions.unsubscribe();
+    this.durationSubscriptions = new Subscription();
+    this.runDurations.set({});
     this.loading.set(true);
     this.error.set(null);
 
@@ -192,6 +202,7 @@ export class BudgetPage implements OnInit {
       next: (summary) => {
         this.budget.set(summary);
         this.loading.set(false);
+        this.loadRunDurations(summary.recentRuns);
       },
       error: (error: unknown) => {
         this.loading.set(false);
@@ -216,7 +227,38 @@ export class BudgetPage implements OnInit {
     return status === 'Success' ? 'Completed' : 'Review needed';
   }
 
+  statusClass(status: string): string {
+    return status === 'Success'
+      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+      : 'border-amber-400/40 bg-amber-400/10 text-amber-200';
+  }
+
+  durationFor(runId: string): string {
+    return this.runDurations()[runId] ?? 'Checking duration…';
+  }
+
   when(iso: string): string {
     return `${formatDateTime(iso)} · ${formatRelative(iso)}`;
+  }
+
+  private loadRunDurations(runs: RunHistory[]): void {
+    for (const run of runs) {
+      this.durationSubscriptions.add(
+        this.api.agentRun(run.runId).subscribe({
+          next: (recorded) => {
+            const startedAt = Date.parse(recorded.startedAt);
+            const endedAt = recorded.endedAt ? Date.parse(recorded.endedAt) : Number.NaN;
+            const duration =
+              Number.isFinite(startedAt) && Number.isFinite(endedAt) && endedAt >= startedAt
+                ? formatDuration(endedAt - startedAt)
+                : 'Duration unavailable';
+            this.runDurations.update((current) => ({ ...current, [run.runId]: duration }));
+          },
+          error: () => {
+            this.runDurations.update((current) => ({ ...current, [run.runId]: 'Duration unavailable' }));
+          }
+        })
+      );
+    }
   }
 }

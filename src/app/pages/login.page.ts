@@ -135,7 +135,7 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
                 (input)="password.set(valueOf($event))"
                 autocomplete="current-password"
               />
-              <p class="mt-1.5 text-[11px] text-slate-500">Seeded demo password: <span class="font-mono text-slate-400">password</span></p>
+              <p class="mt-1.5 text-[11px] text-slate-500">Demo password: <span class="font-mono text-slate-400">password</span></p>
             </div>
 
             @if (error()) {

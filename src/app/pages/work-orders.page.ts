@@ -221,7 +221,7 @@ export class WorkOrdersPage implements OnInit {
   safetyLabel(order: WorkOrder): string {
     const all = order.safetyPrerequisites;
     if (all.length === 0) {
-      return 'No safety prerequisites yet';
+      return 'No safety steps yet';
     }
 
     const done = all.filter((item) => !!item.completedAtUtc).length;

@@ -3,8 +3,8 @@ import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
 import { DEMO_SYMPTOM } from '../core/config';
-import { formatMoney, formatTime } from '../core/format';
-import { AgentEvent, AgentRun, AnalyzeResponse, BudgetRefusal, Equipment } from '../core/models';
+import { formatDuration, formatMoney } from '../core/format';
+import { AgentEvent, AgentRun, AnalyzeResponse, BudgetRefusal, Equipment, SearchResult } from '../core/models';
 import { BudgetRefusalCardComponent } from '../shared/budget-refusal-card.component';
 
 interface PipelineStep {
@@ -153,14 +153,15 @@ interface PipelineStep {
 
       @if (created()) {
         <div class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-          Work order created with {{ createdPrerequisites() }} safety prerequisites. Opening it now…
+          Work order created with {{ createdPrerequisites() }} safety
+          {{ createdPrerequisites() === 1 ? 'step' : 'steps' }}.
         </div>
       }
 
       @if (result(); as analysis) {
         @if (analysis.status === 'PartialSuccess') {
           <section class="panel panel-pad">
-            <p class="eyebrow">Diagnosis complete</p>
+            <p class="eyebrow">Checks ready, draft not written</p>
             <p class="mt-1 text-[12px] text-slate-400">The work order could not be drafted.</p>
             <p class="mt-2 text-[12px] leading-relaxed text-slate-500">
               Review the checks below. You can try again or create a work order from the Work orders screen.
@@ -271,12 +272,11 @@ interface PipelineStep {
                         <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"></span>
                         Creating…
                       } @else {
-                        Create this work order
+                        Create the draft
                       }
                     </button>
                     <p class="max-w-sm text-[11px] leading-relaxed text-slate-500">
-                      Creates the draft, then one safety prerequisite per item on the right. Nothing is created until you
-                      press this.
+                      Creates the draft and adds each safety step on the right.
                     </p>
                   </div>
                 </section>
@@ -298,8 +298,8 @@ interface PipelineStep {
                         </span>
                         <div class="min-w-0">
                           <p class="text-[13px] leading-snug text-slate-300">{{ step.description }}</p>
-                          @if (step.evidenceChunkId) {
-                            <p class="mt-0.5 text-[10px] text-slate-600">{{ referenceFor(step.evidenceChunkId) }}</p>
+                          @if (step.evidenceChunkId && referenceFor(step.evidenceChunkId); as reference) {
+                            <p class="mt-0.5 text-[10px] text-slate-600">{{ reference }}</p>
                           }
                         </div>
                       </li>
@@ -343,20 +343,17 @@ interface PipelineStep {
                 <p class="text-[11px] text-slate-500">What happened during diagnosis</p>
               </div>
               <div class="flex items-center gap-2 font-mono text-[11px] text-slate-400">
-                <span>{{ recorded.events.length }} updates</span>
+                <span>Total {{ totalDuration() ?? '—' }}</span>
                 <span class="text-slate-700">·</span>
                 <span>{{ formatCost(recorded.totalCostUsd) }} allowance used</span>
               </div>
             </div>
             <ul class="divide-y divide-slate-800/70">
-              @for (event of recorded.events; track $index) {
+              @for (stage of activityStages(); track stage.name) {
                 <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2 text-[12px]">
-                  <span class="w-14 shrink-0 font-mono text-[11px] text-slate-600">{{ time(event) }}</span>
-                  <span class="rounded border border-slate-800 bg-slate-950/60 px-1.5 py-0.5 font-mono text-[10.5px] text-slate-300">
-                    {{ stageLabel(event.agentName) }}
-                  </span>
-                  <span class="text-[11px] text-slate-500">
-                    {{ event.success === null ? 'In progress' : event.success ? 'Completed' : 'Needs review' }}
+                  <span class="text-[12px] text-slate-300">
+                    {{ stage.name }} <span class="text-slate-600">·</span>
+                    <span class="font-mono text-[11px] text-slate-500">{{ stage.duration }}</span>
                   </span>
                 </li>
               }
@@ -402,6 +399,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
   readonly elapsed = signal(0);
   readonly result = signal<AnalyzeResponse | null>(null);
   readonly recordedRun = signal<AgentRun | null>(null);
+  readonly manualResults = signal<SearchResult[]>([]);
   readonly refusal = signal<BudgetRefusal | null>(null);
   readonly error = signal<string | null>(null);
 
@@ -411,6 +409,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private subscription: Subscription | null = null;
+  private referenceSubscription: Subscription | null = null;
 
   readonly runStatus = computed(() => {
     const run = this.recordedRun();
@@ -444,6 +443,29 @@ export class DiagnosePage implements OnInit, OnDestroy {
     return durations;
   });
 
+  readonly activityStages = computed(() => {
+    const completedStages = new Set(
+      (this.recordedRun()?.events ?? [])
+        .filter((event) => event.eventType === 'AgentStepCompleted')
+        .map((event) => event.agentName)
+    );
+    const durations = this.stepDurations();
+    return this.pipeline.flatMap((step) => {
+      if (!completedStages.has(step.name)) {
+        return [];
+      }
+      const duration = durations[step.name];
+      return [{ name: step.headline, duration: duration === undefined ? '—' : formatDuration(duration) }];
+    });
+  });
+
+  readonly totalDuration = computed(() => {
+    const durations = Object.values(this.stepDurations());
+    return durations.length === 0
+      ? null
+      : formatDuration(durations.reduce((total, duration) => total + duration, 0));
+  });
+
   ngOnInit(): void {
     this.api.equipment().subscribe({
       next: (items) => this.equipment.set(items),
@@ -454,6 +476,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.stopTimer();
     this.subscription?.unsubscribe();
+    this.referenceSubscription?.unsubscribe();
   }
 
   valueOf(event: Event): string {
@@ -480,28 +503,10 @@ export class DiagnosePage implements OnInit, OnDestroy {
     return formatMoney(value);
   }
 
-  time(event: AgentEvent): string {
-    return formatTime(event.timestamp);
-  }
-
-  stageLabel(agentName: string): string {
-    switch (agentName) {
-      case 'SymptomMatcher':
-        return 'Find the fault';
-      case 'DiagnosticSafetyPlanner':
-        return 'Plan the checks';
-      case 'WorkOrderGenerator':
-        return 'Draft the work order';
-      default:
-        return 'Diagnosis update';
-    }
-  }
-
-  referenceFor(chunkId: string): string {
+  referenceFor(chunkId: string): string | null {
     const citation = this.result()?.fallbackCitations?.find((item) => item.chunkId === chunkId);
-    return citation?.page === null || citation?.page === undefined
-      ? 'see the manual'
-      : `see page ${citation.page}`;
+    const page = citation?.page ?? this.manualResults().find((item) => item.chunkId === chunkId)?.citation.page;
+    return page === null || page === undefined ? null : `page ${page}`;
   }
 
   startRun(event: Event): void {
@@ -516,6 +521,9 @@ export class DiagnosePage implements OnInit, OnDestroy {
     this.elapsed.set(0);
     this.result.set(null);
     this.recordedRun.set(null);
+    this.manualResults.set([]);
+    this.referenceSubscription?.unsubscribe();
+    this.referenceSubscription = null;
     this.refusal.set(null);
     this.error.set(null);
     this.created.set(null);
@@ -531,6 +539,16 @@ export class DiagnosePage implements OnInit, OnDestroy {
         this.result.set(analysis);
         this.createEquipment.set(this.equipmentHint().trim());
         this.loadRun(runId);
+        const needsPageLookup = analysis.diagnosticPlan?.steps.some((step) => {
+          if (!step.evidenceChunkId) {
+            return false;
+          }
+          const citation = analysis.fallbackCitations?.find((item) => item.chunkId === step.evidenceChunkId);
+          return citation?.page === null || citation?.page === undefined;
+        });
+        if (needsPageLookup) {
+          this.loadManualReferences(symptom);
+        }
       },
       error: (error: unknown) => {
         this.finishRun();
@@ -620,6 +638,16 @@ export class DiagnosePage implements OnInit, OnDestroy {
     this.api.agentRun(runId).subscribe({
       next: (run) => this.recordedRun.set(run),
       error: () => this.recordedRun.set(null)
+    });
+  }
+
+  private loadManualReferences(symptom: string): void {
+    this.referenceSubscription = this.api.search(symptom, 8).subscribe({
+      next: (response) => this.manualResults.set(response.results),
+      error: () => {
+        this.manualResults.set([]);
+        this.error.set('Page references could not be loaded. Check the manual before acting.');
+      }
     });
   }
 
