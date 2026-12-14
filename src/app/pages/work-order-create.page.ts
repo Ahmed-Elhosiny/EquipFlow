@@ -16,7 +16,7 @@ import { Equipment } from '../core/models';
         </a>
         <h1 class="page-title mt-2">New work order</h1>
         <p class="page-sub max-w-2xl">
-          A new work order is a draft. Add its safety prerequisites and complete the mandatory ones before it can be
+          A new work order is a draft. Add its safety steps and complete the required ones before it can be
           submitted for a supervisor's approval.
         </p>
       </div>
@@ -111,7 +111,6 @@ import { Equipment } from '../core/models';
               }
             </button>
             <a routerLink="/work-orders" class="btn-ghost">Cancel</a>
-            <span class="ml-auto text-[11px] text-slate-500">POST /api/workorders</span>
           </div>
         </form>
 
@@ -121,11 +120,11 @@ import { Equipment } from '../core/models';
             <ol class="mt-3 space-y-3 text-[13px] leading-relaxed text-slate-400">
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">1</span>
-                <span>The draft is created. Add the safety prerequisites the procedure requires.</span>
+                <span>The draft is created. Add the safety steps required by the procedure.</span>
               </li>
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">2</span>
-                <span>Complete every mandatory prerequisite. The domain refuses to submit until they are done.</span>
+                <span>Complete every required safety step before submitting the work order.</span>
               </li>
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">3</span>
@@ -137,10 +136,9 @@ import { Equipment } from '../core/models';
           <section class="panel panel-pad">
             <p class="eyebrow">Shortcut</p>
             <p class="mt-2 text-[13px] leading-relaxed text-slate-400">
-              The Diagnose screen runs the three agents and drafts this for you, including the safety checklist it found
-              in the manual.
+              Start a diagnosis to identify likely causes, plan the checks and draft a work order with safety steps.
             </p>
-            <a routerLink="/diagnose" class="btn-secondary mt-3 w-full">Draft with the agents</a>
+            <a routerLink="/diagnose" class="btn-secondary mt-3 w-full">Start diagnosis</a>
           </section>
         </aside>
       </div>
@@ -200,7 +198,7 @@ export class WorkOrderCreatePage implements OnInit {
           this.saving.set(false);
           const id = parseGuidBody(body);
           if (!id) {
-            this.error.set('The work order was created but the API did not return an id.');
+            this.error.set('Work order created, but its details could not be opened. Find it in Work orders.');
             return;
           }
           void this.router.navigate(['/work-orders', id], { queryParams: { created: '1' } });

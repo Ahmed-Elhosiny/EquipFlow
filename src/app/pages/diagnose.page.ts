@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
 import { DEMO_SYMPTOM } from '../core/config';
-import { formatMoney, formatTime, shortId } from '../core/format';
+import { formatMoney, formatTime } from '../core/format';
 import { AgentEvent, AgentRun, AnalyzeResponse, BudgetRefusal, Equipment } from '../core/models';
 import { BudgetRefusalCardComponent } from '../shared/budget-refusal-card.component';
 
@@ -12,7 +12,6 @@ interface PipelineStep {
   name: string;
   headline: string;
   detail: string;
-  tools: string[];
 }
 
 @Component({
@@ -24,16 +23,13 @@ interface PipelineStep {
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="eyebrow">Agentic workflow</p>
+          <p class="eyebrow">Guided diagnosis</p>
           <h1 class="page-title mt-1">Diagnose a fault</h1>
           <p class="page-sub max-w-2xl">
-            Three agents run in sequence. Each one has its own tools and its own budget reservation, and every step is
-            recorded so the run can be inspected afterwards.
+            Describe what the machine is doing. The system searches the manuals, works out the likely fault and the
+            checks to run, then drafts a work order for you to review.
           </p>
         </div>
-        <span class="rounded-full border border-slate-800 bg-slate-900/50 px-3 py-1.5 font-mono text-[11px] text-slate-400">
-          POST /api/ai/analyze
-        </span>
       </header>
 
       <!-- Input -->
@@ -53,7 +49,7 @@ interface PipelineStep {
               ></textarea>
             </div>
             <div>
-              <label class="label" for="equipment">Equipment hint</label>
+              <label class="label" for="equipment">Machine</label>
               <select
                 id="equipment"
                 class="input font-mono"
@@ -61,7 +57,7 @@ interface PipelineStep {
                 (change)="equipmentHint.set(valueOf($event))"
                 [disabled]="running()"
               >
-                <option value="">No hint</option>
+                <option value="">Any machine</option>
                 @for (item of equipment(); track item.id) {
                   <option [value]="item.name" [selected]="item.name === equipmentHint()">{{ item.name }} · {{ item.line ?? 'plant' }}</option>
                 }
@@ -69,7 +65,7 @@ interface PipelineStep {
                   <option value="P-101" [selected]="equipmentHint() === 'P-101'">P-101</option>
                 }
               </select>
-              <p class="mt-1.5 text-[11px] leading-snug text-slate-500">Optional. Narrows the manual search.</p>
+              <p class="mt-1.5 text-[11px] leading-snug text-slate-500">Optional. Focuses the search on one machine.</p>
             </div>
           </div>
 
@@ -77,9 +73,9 @@ interface PipelineStep {
             <button type="submit" class="btn-primary" [disabled]="running() || symptom().trim().length < 10">
               @if (running()) {
                 <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"></span>
-                Running the pipeline
+                Diagnosis in progress
               } @else {
-                Run the three agents
+                Start diagnosis
               }
             </button>
             <button type="button" class="btn-ghost" (click)="symptom.set(example)" [disabled]="running()">
@@ -87,7 +83,7 @@ interface PipelineStep {
             </button>
             @if (running()) {
               <button type="button" class="btn-ghost ml-auto text-rose-300 hover:text-rose-200" (click)="cancel()">
-                Cancel the run
+                Cancel diagnosis
               </button>
             }
           </div>
@@ -98,10 +94,7 @@ interface PipelineStep {
       <section class="panel overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
           <div class="flex items-center gap-2.5">
-            <p class="text-sm font-semibold text-slate-100">The pipeline</p>
-            @if (runId()) {
-              <span class="font-mono text-[11px] text-slate-500">run {{ id(runId()) }}</span>
-            }
+            <p class="text-sm font-semibold text-slate-100">Diagnosis</p>
           </div>
           @if (running()) {
             <span class="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 font-mono text-[11px] text-amber-200">
@@ -132,14 +125,6 @@ interface PipelineStep {
               </div>
               <p class="mt-2.5 text-[13px] font-medium text-slate-100">{{ step.headline }}</p>
               <p class="mt-1 text-[11.5px] leading-relaxed text-slate-500">{{ step.detail }}</p>
-              <div class="mt-2.5 flex flex-wrap gap-1">
-                @for (tool of step.tools; track tool) {
-                  <span class="rounded border border-slate-800 bg-slate-950/60 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                    {{ tool }}
-                  </span>
-                }
-              </div>
-              <p class="mt-2 font-mono text-[10px] uppercase tracking-wider text-slate-600">{{ step.name }}</p>
             </div>
           }
         </div>
@@ -150,9 +135,7 @@ interface PipelineStep {
               <div class="h-full w-1/3 animate-pulseSoft rounded-full bg-gradient-to-r from-amber-400/40 via-amber-400 to-amber-400/40"></div>
             </div>
             <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
-              The agents run one after another and the API answers once, at the end, so this shows elapsed time rather
-              than a made-up percentage. On CPU inference 30 to 120 seconds is normal; the workflow is allowed up to ten
-              minutes before it times out.
+              Diagnosis can take a few minutes while the manuals are checked and the work order is prepared.
             </p>
           </div>
         }
@@ -177,51 +160,46 @@ interface PipelineStep {
       @if (result(); as analysis) {
         @if (analysis.status === 'PartialSuccess') {
           <section class="panel panel-pad">
-            <p class="eyebrow">Partial result</p>
-            <p class="mt-1 text-[12px] text-slate-400">work order generation did not finish</p>
-            <p class="mt-2 text-sm leading-relaxed text-slate-300">{{ analysis.errorMessage }}</p>
+            <p class="eyebrow">Diagnosis complete</p>
+            <p class="mt-1 text-[12px] text-slate-400">The work order could not be drafted.</p>
             <p class="mt-2 text-[12px] leading-relaxed text-slate-500">
-              The diagnostic plan below is usable, but there is no draft to create from it. Run the diagnosis again, or create the work order by hand from the Work orders screen.
+              Review the checks below. You can try again or create a work order from the Work orders screen.
             </p>
           </section>
         }
 
         @if (analysis.status === 'Refused') {
           <section class="panel panel-pad">
-            <p class="eyebrow">Refused</p>
-            <p class="mt-2 text-sm leading-relaxed text-slate-300">{{ analysis.errorMessage }}</p>
+            <p class="eyebrow">No likely fault found</p>
             <p class="mt-2 text-[12px] text-slate-500">
-              The symptom matcher could not ground the symptom in the corpus, so the workflow stopped instead of
-              inventing a diagnostic plan.
-              @if (analysis.reasonCode) {
-                <span class="font-mono">reason: {{ analysis.reasonCode }}</span>
-              }
+              Try adding the machine name, readings or when the symptom started, then start diagnosis again.
             </p>
           </section>
         }
 
         @if (analysis.cachedResponse) {
           <section class="panel panel-pad">
-            <p class="eyebrow">Cached</p>
-            <p class="mt-2 text-sm leading-relaxed text-slate-300">{{ analysis.cachedResponse }}</p>
+            <p class="eyebrow">Previous result available</p>
             <p class="mt-2 text-[12px] text-slate-500">
-              The semantic cache recognised this question, so no tokens were spent on it.
+              This result was already available, so no additional allowance was used.
             </p>
           </section>
         }
 
         @if (analysis.status === 'Degraded') {
           <section class="panel panel-pad">
-            <p class="eyebrow">Degraded to retrieval</p>
+            <p class="eyebrow">Diagnosis needs review</p>
             <p class="mt-2 text-sm leading-relaxed text-slate-300">
-              An agent failed, so the workflow fell back to plain retrieval. The citations below are what it found.
+              The full diagnosis could not be completed. Check these manual references before deciding what to do.
             </p>
             @if (analysis.fallbackCitations && analysis.fallbackCitations.length > 0) {
               <ul class="mt-3 space-y-1.5">
                 @for (citation of analysis.fallbackCitations; track citation.chunkId) {
                   <li class="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2">
-                    <span class="min-w-0 truncate font-mono text-[11px] text-slate-400">{{ id(citation.chunkId) }}</span>
-                    <span class="shrink-0 font-mono text-[11px] text-amber-200">{{ citation.score.toFixed(3) }}</span>
+                    <span class="min-w-0 truncate text-[11px] text-slate-400">{{ citation.section || 'Manual passage' }}</span>
+                    <span class="shrink-0 text-[11px] text-amber-200">
+                      {{ citation.page === null || citation.page === undefined ? 'see the manual' : 'see page ' + citation.page }}
+                    </span>
                   </li>
                 }
               </ul>
@@ -321,12 +299,12 @@ interface PipelineStep {
                         <div class="min-w-0">
                           <p class="text-[13px] leading-snug text-slate-300">{{ step.description }}</p>
                           @if (step.evidenceChunkId) {
-                            <p class="mt-0.5 font-mono text-[10px] text-slate-600">evidence {{ id(step.evidenceChunkId) }}</p>
+                            <p class="mt-0.5 text-[10px] text-slate-600">{{ referenceFor(step.evidenceChunkId) }}</p>
                           }
                         </div>
                       </li>
                     } @empty {
-                      <li class="text-[13px] text-slate-500">No steps were returned.</li>
+                      <li class="text-[13px] text-slate-500">No checks were identified. Add more symptom details and try again.</li>
                     }
                   </ol>
                 </section>
@@ -348,7 +326,7 @@ interface PipelineStep {
                         </div>
                       </li>
                     } @empty {
-                      <li class="text-[13px] text-slate-500">No safety prerequisites were returned.</li>
+                      <li class="text-[13px] text-slate-500">No safety steps were identified.</li>
                     }
                   </ul>
                 </section>
@@ -361,13 +339,13 @@ interface PipelineStep {
           <section class="panel overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
               <div>
-                <p class="text-sm font-semibold text-slate-100">Recorded run</p>
-                <p class="text-[11px] text-slate-500">Read back from GET /api/runs/{{ id(recorded.correlationId) }} after the call</p>
+                <p class="text-sm font-semibold text-slate-100">Diagnosis activity</p>
+                <p class="text-[11px] text-slate-500">What happened during diagnosis</p>
               </div>
               <div class="flex items-center gap-2 font-mono text-[11px] text-slate-400">
-                <span>{{ recorded.events.length }} events</span>
+                <span>{{ recorded.events.length }} updates</span>
                 <span class="text-slate-700">·</span>
-                <span>{{ formatCost(recorded.totalCostUsd) }}</span>
+                <span>{{ formatCost(recorded.totalCostUsd) }} allowance used</span>
               </div>
             </div>
             <ul class="divide-y divide-slate-800/70">
@@ -375,12 +353,11 @@ interface PipelineStep {
                 <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2 text-[12px]">
                   <span class="w-14 shrink-0 font-mono text-[11px] text-slate-600">{{ time(event) }}</span>
                   <span class="rounded border border-slate-800 bg-slate-950/60 px-1.5 py-0.5 font-mono text-[10.5px] text-slate-300">
-                    {{ event.eventType }}
+                    {{ stageLabel(event.agentName) }}
                   </span>
-                  <span class="font-mono text-[11px] text-slate-500">{{ event.agentName }}</span>
-                  @if (summary(event); as text) {
-                    <span class="text-[11px] text-slate-500">{{ text }}</span>
-                  }
+                  <span class="text-[11px] text-slate-500">
+                    {{ event.success === null ? 'In progress' : event.success ? 'Completed' : 'Needs review' }}
+                  </span>
                 </li>
               }
             </ul>
@@ -399,23 +376,20 @@ export class DiagnosePage implements OnInit, OnDestroy {
     {
       index: 1,
       name: 'SymptomMatcher',
-      headline: 'Symptom matcher',
-      detail: 'Embeds the symptom, searches the manuals and ranks the candidate faults with their evidence chunks.',
-      tools: ['SearchManuals', 'QueryFaultHistory']
+      headline: 'Find the fault',
+      detail: 'Searches the manuals for this symptom and lists the likely causes with the page for each.'
     },
     {
       index: 2,
       name: 'DiagnosticSafetyPlanner',
-      headline: 'Diagnostic & safety planner',
-      detail: 'Turns the matched fault into ordered checks and the safety checklist that must be signed off first.',
-      tools: ['GetEquipmentSpecs', 'GenerateSafetyChecklist']
+      headline: 'Plan the checks',
+      detail: 'Turns the fault into the checks to run and the safety steps that must be signed off first.'
     },
     {
       index: 3,
       name: 'WorkOrderGenerator',
-      headline: 'Work order generator',
-      detail: 'Writes the work order: title, description, parts and priority, priced against the remaining budget.',
-      tools: ['DraftWorkOrder', 'ValidateBudget']
+      headline: 'Draft the work order',
+      detail: 'Writes the work order: title, description, parts and priority.'
     }
   ];
 
@@ -426,7 +400,6 @@ export class DiagnosePage implements OnInit, OnDestroy {
 
   readonly running = signal(false);
   readonly elapsed = signal(0);
-  readonly runId = signal<string | null>(null);
   readonly result = signal<AnalyzeResponse | null>(null);
   readonly recordedRun = signal<AgentRun | null>(null);
   readonly refusal = signal<BudgetRefusal | null>(null);
@@ -444,7 +417,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
     if (!run) {
       return '';
     }
-    return `${run.status ?? 'recorded'} · ${formatMoney(run.totalCostUsd)}`;
+    return run.status === 'Success' ? 'Completed' : 'Review needed';
   });
 
   readonly elapsedLabel = computed(() => {
@@ -487,14 +460,6 @@ export class DiagnosePage implements OnInit, OnDestroy {
     return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
   }
 
-  id(value: string | null | undefined): string {
-    return shortId(value, 8);
-  }
-
-  formatCost(value: number): string {
-    return formatMoney(value);
-  }
-
   priorityClass(priority: string): string {
     const value = (priority ?? '').toLowerCase();
     if (value.includes('critical') || value.includes('high') || value.includes('urgent')) {
@@ -511,44 +476,32 @@ export class DiagnosePage implements OnInit, OnDestroy {
     return value === undefined ? null : `${(value / 1000).toFixed(1)} s`;
   }
 
+  formatCost(value: number): string {
+    return formatMoney(value);
+  }
+
   time(event: AgentEvent): string {
     return formatTime(event.timestamp);
   }
 
-  /** A short, defensive summary of an event payload (the API serialises payload keys in PascalCase). */
-  summary(event: AgentEvent): string {
-    const parts: string[] = [];
-    const duration = this.payloadNumber(event, 'DurationMs');
-    if (duration !== null) {
-      parts.push(`${(duration / 1000).toFixed(1)} s`);
+  stageLabel(agentName: string): string {
+    switch (agentName) {
+      case 'SymptomMatcher':
+        return 'Find the fault';
+      case 'DiagnosticSafetyPlanner':
+        return 'Plan the checks';
+      case 'WorkOrderGenerator':
+        return 'Draft the work order';
+      default:
+        return 'Diagnosis update';
     }
+  }
 
-    const tokens = this.payloadNumber(event, 'TotalTokens');
-    if (tokens !== null) {
-      parts.push(`${tokens} tokens`);
-    }
-
-    const cost = this.payloadNumber(event, 'EstimatedCostUsd');
-    if (cost !== null && cost > 0) {
-      parts.push(formatMoney(cost));
-    }
-
-    const status = this.payloadText(event, 'Status');
-    if (status) {
-      parts.push(status);
-    }
-
-    const tool = this.payloadText(event, 'ToolName');
-    if (tool) {
-      parts.push(tool);
-    }
-
-    const error = this.payloadText(event, 'ErrorMessage');
-    if (error) {
-      parts.push(error);
-    }
-
-    return parts.join(' · ');
+  referenceFor(chunkId: string): string {
+    const citation = this.result()?.fallbackCitations?.find((item) => item.chunkId === chunkId);
+    return citation?.page === null || citation?.page === undefined
+      ? 'see the manual'
+      : `see page ${citation.page}`;
   }
 
   startRun(event: Event): void {
@@ -559,7 +512,6 @@ export class DiagnosePage implements OnInit, OnDestroy {
     }
 
     const runId = crypto.randomUUID();
-    this.runId.set(runId);
     this.running.set(true);
     this.elapsed.set(0);
     this.result.set(null);
@@ -596,7 +548,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
     this.subscription?.unsubscribe();
     this.subscription = null;
     this.finishRun();
-    this.error.set('Run cancelled from the browser. The API stops the workflow when the request is dropped.');
+    this.error.set('Diagnosis cancelled.');
   }
 
   createWorkOrder(): void {
@@ -658,9 +610,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
         next: () => this.addPrerequisites(workOrderId, prerequisites, index + 1),
         error: (error: unknown) => {
           this.creating.set(false);
-          this.error.set(
-            `The work order was created, but prerequisite ${index + 1} failed: ${describeError(error)}`
-          );
+          this.error.set(`Work order created, but safety step ${index + 1} could not be added: ${describeError(error)}`);
           void this.router.navigate(['/work-orders', workOrderId], { queryParams: { created: '1' } });
         }
       });
@@ -701,8 +651,4 @@ export class DiagnosePage implements OnInit, OnDestroy {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
   }
 
-  private payloadText(event: AgentEvent, key: string): string | null {
-    const value = this.payloadValue(event, key);
-    return typeof value === 'string' && value.trim().length > 0 ? value : null;
-  }
 }

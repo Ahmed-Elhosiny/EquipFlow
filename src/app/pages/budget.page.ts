@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
-import { formatDateTime, formatMoney, formatRelative, shortId } from '../core/format';
+import { formatDateTime, formatMoney, formatRelative } from '../core/format';
 import { BudgetSummary } from '../core/models';
 
 @Component({
@@ -13,11 +13,10 @@ import { BudgetSummary } from '../core/models';
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="eyebrow">Cost governor</p>
-          <h1 class="page-title mt-1">Your token budget</h1>
+          <p class="eyebrow">Monthly AI allowance</p>
+          <h1 class="page-title mt-1">Monthly AI allowance</h1>
           <p class="page-sub max-w-2xl">
-            Every agent step estimates its cost, reserves it against this budget, then reconciles with what was actually
-            used. When the reservation would exceed the limit, the call is refused before it reaches a model.
+            See how much of this month's allowance remains for AI-assisted maintenance jobs.
           </p>
         </div>
         <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()">
@@ -46,10 +45,10 @@ import { BudgetSummary } from '../core/models';
           <section class="panel panel-pad">
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p class="eyebrow">Available now</p>
+                <p class="eyebrow">Left this month</p>
                 <p class="mt-1 font-mono text-4xl font-semibold tracking-tight text-slate-50">{{ money(summary.available) }}</p>
                 <p class="mt-1 text-[12px] text-slate-500">
-                  of {{ money(summary.totalBudget) }} for this period
+                  of {{ money(summary.totalBudget) }} monthly allowance
                 </p>
               </div>
               <div class="text-right">
@@ -60,27 +59,27 @@ import { BudgetSummary } from '../core/models';
 
             <div class="mt-6">
               <div class="flex h-3 w-full overflow-hidden rounded-full bg-slate-800">
-                <div class="h-full bg-amber-400 transition-all" [style.width.%]="share(summary.consumed)" title="Consumed"></div>
-                <div class="h-full bg-sky-400/80 transition-all" [style.width.%]="share(summary.reserved)" title="Reserved"></div>
+                <div class="h-full bg-amber-400 transition-all" [style.width.%]="share(summary.consumed)" title="Used"></div>
+                <div class="h-full bg-sky-400/80 transition-all" [style.width.%]="share(summary.reserved)" title="Set aside"></div>
               </div>
               <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-slate-400">
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400"></span>Consumed {{ money(summary.consumed) }}</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-sky-400/80"></span>Reserved {{ money(summary.reserved) }}</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-slate-700"></span>Available {{ money(summary.available) }}</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400"></span>Used {{ money(summary.consumed) }}</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-sky-400/80"></span>Set aside {{ money(summary.reserved) }}</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-slate-700"></span>Left {{ money(summary.available) }}</span>
               </div>
             </div>
 
             <div class="mt-6 grid gap-3 sm:grid-cols-3">
               <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p class="kv-key">Consumed</p>
+                <p class="kv-key">Used</p>
                 <p class="mt-1 font-mono text-lg text-slate-100">{{ money(summary.consumed) }}</p>
               </div>
               <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p class="kv-key">Reserved</p>
+                <p class="kv-key">Set aside</p>
                 <p class="mt-1 font-mono text-lg text-slate-100">{{ money(summary.reserved) }}</p>
               </div>
               <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p class="kv-key">Available</p>
+                <p class="kv-key">Left this month</p>
                 <p class="mt-1 font-mono text-lg text-slate-100">{{ money(summary.available) }}</p>
               </div>
             </div>
@@ -88,70 +87,67 @@ import { BudgetSummary } from '../core/models';
 
           <!-- Explainer -->
           <section class="panel panel-pad">
-            <p class="eyebrow">How a call is metered</p>
+            <p class="eyebrow">How your allowance works</p>
             <ol class="mt-3 space-y-3">
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">1</span>
                 <p class="text-[12.5px] leading-relaxed text-slate-400">
-                  The step is estimated in tokens and priced with the configured model rates.
+                  AI-assisted jobs use part of the monthly allowance.
                 </p>
               </li>
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">2</span>
                 <p class="text-[12.5px] leading-relaxed text-slate-400">
-                  The amount is reserved before the call. No reservation, no model call: the provider boundary fails closed.
+                  An estimate is set aside before a job begins.
                 </p>
               </li>
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">3</span>
                 <p class="text-[12.5px] leading-relaxed text-slate-400">
-                  Afterwards the reservation is reconciled with real usage, or released when the step failed.
+                  Unused allowance is returned if a job cannot be completed.
                 </p>
               </li>
             </ol>
 
             <div class="mt-4 rounded-xl border border-rose-500/25 bg-rose-950/20 p-3">
-              <p class="text-[12px] font-medium text-rose-200">When the money runs out</p>
+              <p class="text-[12px] font-medium text-rose-200">Allowance used up</p>
               <p class="mt-1 text-[11.5px] leading-relaxed text-rose-200/70">
-                The API answers HTTP 402 with a structured body: what is left, what the run would have cost, and the
-                options it offers. The Diagnose screen renders that card instead of an error toast.
+                New AI-assisted jobs cannot start until the monthly allowance resets on the first of the month.
               </p>
               <a routerLink="/diagnose" class="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-rose-200 hover:text-rose-100">
-                Try a run <span aria-hidden="true">→</span>
+                Start diagnosis <span aria-hidden="true">→</span>
               </a>
             </div>
           </section>
         </div>
 
-        <!-- Recent runs -->
+        <!-- Recent use -->
         <section class="panel overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
             <div>
-              <p class="text-sm font-semibold text-slate-100">Recent runs</p>
-              <p class="text-[11px] text-slate-500">One row per reconciled agent step</p>
+              <p class="text-sm font-semibold text-slate-100">Recent use</p>
+              <p class="text-[11px] text-slate-500">Allowance used by recent maintenance jobs</p>
             </div>
             <span class="font-mono text-[11px] text-slate-500">{{ summary.recentRuns.length }} rows</span>
           </div>
 
           @if (summary.recentRuns.length === 0) {
             <div class="px-5 py-12 text-center">
-              <p class="text-sm font-medium text-slate-300">Nothing spent yet</p>
+              <p class="text-sm font-medium text-slate-300">No AI assistance used yet</p>
               <p class="mx-auto mt-1 max-w-md text-[12.5px] leading-relaxed text-slate-500">
-                Run a diagnosis and the agent steps appear here with what each one reserved and what it actually cost.
+                Allowance use from maintenance jobs will appear here.
               </p>
             </div>
           } @else {
             <ul class="divide-y divide-slate-800/70">
               @for (run of runs(); track run.runId + $index) {
                 <li class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3">
-                  <span class="font-mono text-[11px] text-slate-500">{{ id(run.runId) }}</span>
-                  <span class="text-[12.5px] text-slate-200">{{ run.agentName }}</span>
+                  <span class="text-[12.5px] text-slate-200">Maintenance assistance</span>
                   <span class="text-[11px] text-slate-500" [title]="run.timestamp">{{ when(run.timestamp) }}</span>
                   <span class="ml-auto flex items-center gap-3 font-mono text-[11px]">
-                    <span class="text-slate-500">est {{ money(run.estimatedCost) }}</span>
-                    <span class="text-amber-200">actual {{ money(run.actualCost) }}</span>
+                    <span class="text-amber-200">Used {{ money(run.actualCost) }}</span>
                     <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">
-                      {{ run.status }}
+                      {{ statusLabel(run.status) }}
                     </span>
                   </span>
                 </li>
@@ -216,8 +212,8 @@ export class BudgetPage implements OnInit {
     return Math.min(100, Math.max(0, (value / summary.totalBudget) * 100));
   }
 
-  id(value: string): string {
-    return shortId(value, 8);
+  statusLabel(status: string): string {
+    return status === 'Success' ? 'Completed' : 'Review needed';
   }
 
   when(iso: string): string {

@@ -126,41 +126,46 @@ export class ApiService {
 /** Turns an HttpErrorResponse into one readable line for the UI. */
 export function describeError(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {
-    return 'Something went wrong. Check the browser console for details.';
+    return 'Something went wrong. Please try again.';
   }
 
   if (error.status === 0) {
-    return `Could not reach the API at ${API_BASE_URL}. Is the WebApi running (dotnet run)?`;
-  }
-
-  const body: unknown = error.error;
-  if (typeof body === 'string' && body.trim().length > 0) {
-    return body.trim();
-  }
-
-  if (body && typeof body === 'object') {
-    const record = body as Record<string, unknown>;
-    for (const key of ['detail', 'message', 'title', 'error']) {
-      const value = record[key];
-      if (typeof value === 'string' && value.trim().length > 0) {
-        return value.trim();
-      }
-    }
+    return 'Unable to connect right now. Check your connection and try again.';
   }
 
   if (error.status === 401) {
-    return 'Your session expired. Sign in again.';
+    return 'Your sign-in has expired. Please sign in again.';
   }
 
   if (error.status === 403) {
-    return 'This role is not allowed to perform that action.';
+    return 'You do not have permission to do that.';
+  }
+
+  if (error.status === 402) {
+    return 'The monthly AI allowance is used up. It resets on the first of the month.';
+  }
+
+  if (error.status === 400) {
+    return 'Please check the information and try again.';
+  }
+
+  if (error.status === 404) {
+    return 'We could not find what you were looking for. Refresh and try again.';
+  }
+
+  if (error.status === 409) {
+    return 'This work order has changed. Refresh and try again.';
   }
 
   if (error.status === 429) {
-    return 'Rate limit reached (10 AI calls per minute). Wait a moment and try again.';
+    return 'Too many assistance attempts. Wait a moment, then try again.';
   }
 
-  return `Request failed (${error.status} ${error.statusText || 'error'}).`;
+  if (error.status === 503) {
+    return 'Maintenance services are temporarily unavailable. Try again shortly.';
+  }
+
+  return 'We could not complete that action. Please try again. If the problem continues, contact your site manager.';
 }
 
 /** Reads a 402 body into the structured refusal the API defines. */

@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { actorLabel, formatDateTime, formatRelative, shortId } from '../core/format';
+import { actorLabel, formatDateTime, formatRelative } from '../core/format';
 import { SafetyPrerequisite, WorkOrder } from '../core/models';
 import { AuditTimelineComponent } from '../shared/audit-timeline.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
@@ -37,7 +37,7 @@ interface Step {
             <app-status-badge [status]="wo.status" />
           </div>
           <p class="mt-1 font-mono text-[11px] text-slate-500">
-            #{{ id(wo.id) }} · created {{ when(wo.createdAtUtc) }} · updated {{ relative(wo.updatedAtUtc) }}
+            Created {{ when(wo.createdAtUtc) }} · updated {{ relative(wo.updatedAtUtc) }}
           </p>
 
           <!-- State machine -->
@@ -176,7 +176,7 @@ interface Step {
                   </li>
                 } @empty {
                   <li class="px-5 py-4 text-[13px] text-slate-500">
-                    No safety prerequisites yet. The domain requires at least one before submission.
+                    No safety steps have been added. Add at least one before submitting.
                   </li>
                 }
               </ul>
@@ -206,7 +206,7 @@ interface Step {
 
             <section class="panel panel-pad">
               <div class="flex items-center justify-between">
-                <p class="eyebrow">Approval audit trail</p>
+                <p class="eyebrow">Decision history</p>
                 <span class="font-mono text-[11px] text-slate-500">{{ wo.approvalActions.length }} {{ wo.approvalActions.length === 1 ? 'entry' : 'entries' }}</span>
               </div>
               <div class="mt-4">
@@ -258,13 +258,11 @@ interface Step {
                   </button>
                   @if (prerequisites().length === 0) {
                     <p class="text-[11px] leading-relaxed text-amber-200/80">
-                      Add at least one safety prerequisite first. The domain requires one before a work order can be
-                      submitted.
+                      Add at least one safety step before submitting this work order.
                     </p>
                   } @else if (mandatoryPending() > 0) {
                     <p class="text-[11px] leading-relaxed text-amber-200/80">
-                      {{ mandatoryPending() }} mandatory prerequisite(s) still open. The domain refuses to submit until
-                      they are completed.
+                      {{ mandatoryPending() }} required safety step(s) still need to be completed.
                     </p>
                   }
                 }
@@ -284,7 +282,7 @@ interface Step {
                     Dispatch to the floor
                   </button>
                   <p class="text-[11px] leading-relaxed text-slate-500">
-                    Dispatch closes the loop: the work order moves to Dispatched and the trail records who sent it out.
+                    The work order is sent to the floor, and its history records who sent it.
                   </p>
                 }
 
@@ -474,7 +472,7 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     if (order.status === 'Dispatched') {
-      return 'Dispatched. The trail above is the complete record of this work order.';
+      return 'Dispatched. The history above shows the work order updates.';
     }
 
     if (order.status === 'Cancelled') {
@@ -482,7 +480,7 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     if (order.status === 'PendingApproval' && !this.auth.isSupervisor()) {
-      return 'Waiting on a supervisor. Switch role to Supervisor in the sidebar to approve, reject or dispatch it.';
+      return 'Waiting on a supervisor. Use Switch user to review or send it to the floor.';
     }
 
     if (order.status === 'Approved' && !this.auth.isSupervisor()) {
@@ -490,7 +488,7 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     if (order.status === 'Draft' && this.auth.isSupervisor()) {
-      return 'A draft belongs to its author. A technician, engineer or manager submits it; supervisors act on what is submitted.';
+      return 'A technician, engineer or manager submits the draft. Supervisors review submitted work.';
     }
 
     if (order.status === 'Rejected') {
@@ -518,7 +516,7 @@ export class WorkOrderDetailPage implements OnInit {
   load(): void {
     if (!this.workOrderId) {
       this.loading.set(false);
-      this.loadError.set('No work order id in the URL.');
+      this.loadError.set('We could not identify this work order. Return to Work orders and open it again.');
       return;
     }
 
@@ -549,10 +547,6 @@ export class WorkOrderDetailPage implements OnInit {
 
   toggleMandatory(event: Event): void {
     this.newPrerequisiteMandatory.set((event.target as HTMLInputElement).checked);
-  }
-
-  id(value: string): string {
-    return shortId(value, 8);
   }
 
   when(iso: string | null | undefined): string {
@@ -597,7 +591,7 @@ export class WorkOrderDetailPage implements OnInit {
       return;
     }
 
-    this.run('Adding prerequisite', this.api.addSafetyPrerequisite(this.workOrderId, {
+    this.run('Adding safety step', this.api.addSafetyPrerequisite(this.workOrderId, {
       description,
       isMandatory: this.newPrerequisiteMandatory(),
       sortOrder: this.prerequisites().length
@@ -614,7 +608,7 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     const note = this.note(item.id).trim();
-    this.run('Completing prerequisite', this.api.completeSafetyPrerequisite(this.workOrderId, item.id, note || null), () => {
+    this.run('Completing safety step', this.api.completeSafetyPrerequisite(this.workOrderId, item.id, note || null), () => {
       this.setNote(item.id, '');
       return 'Safety prerequisite marked complete.';
     });
@@ -625,7 +619,7 @@ export class WorkOrderDetailPage implements OnInit {
       return;
     }
 
-    this.run('Submitting', this.api.submitWorkOrder(this.workOrderId), () => 'Submitted. It is now pending a supervisor decision.');
+    this.run('Submitting for approval', this.api.submitWorkOrder(this.workOrderId), () => 'Submitted. It is now waiting for a supervisor decision.');
   }
 
   approve(): void {
@@ -634,7 +628,7 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     const comment = this.comment().trim();
-    this.run('Approving', this.api.approveWorkOrder(this.workOrderId, comment || null), () => {
+    this.run('Approving work order', this.api.approveWorkOrder(this.workOrderId, comment || null), () => {
       this.comment.set('');
       return 'Approved. Dispatch it when the crew is ready.';
     });
@@ -646,7 +640,7 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     const comment = this.comment().trim();
-    this.run('Rejecting', this.api.rejectWorkOrder(this.workOrderId, comment || null), () => {
+    this.run('Returning work order', this.api.rejectWorkOrder(this.workOrderId, comment || null), () => {
       this.comment.set('');
       return 'Rejected. The author can edit and resubmit.';
     });
@@ -657,7 +651,7 @@ export class WorkOrderDetailPage implements OnInit {
       return;
     }
 
-    this.run('Dispatching', this.api.dispatchWorkOrder(this.workOrderId), () => 'Dispatched. The work order is on the floor.');
+    this.run('Sending to the floor', this.api.dispatchWorkOrder(this.workOrderId), () => 'Sent to the floor.');
   }
 
   editAndApprove(event: Event): void {
@@ -668,7 +662,7 @@ export class WorkOrderDetailPage implements OnInit {
 
     const comment = this.comment().trim();
     this.run(
-      'Saving and approving',
+      'Saving changes and approving',
       this.api.editAndApproveWorkOrder(this.workOrderId, {
         comment: comment || null,
         title: this.editTitle().trim(),

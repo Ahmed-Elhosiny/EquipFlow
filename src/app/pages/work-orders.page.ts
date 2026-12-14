@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { RouterLink } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { actorLabel, formatDateTime, shortId } from '../core/format';
+import { actorLabel, formatDateTime } from '../core/format';
 import { WorkOrder } from '../core/models';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
 
@@ -21,11 +21,11 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
           <h1 class="page-title mt-1">{{ auth.isSupervisor() ? 'Waiting for your decision' : 'Work orders' }}</h1>
           <p class="page-sub max-w-2xl">
             @if (auth.isSupervisor()) {
-              Everything a technician, engineer or manager has submitted. Open one to approve, reject, edit-and-approve
-              or dispatch it. Approved work orders stay open on their detail page after you decide.
+              Everything a technician, engineer or manager has submitted. Open one to approve, return for changes, or
+              send it to the floor. Approved work orders stay open on their detail page after you decide.
             } @else {
-              A work order you create starts as a draft. It needs safety prerequisites, all mandatory ones completed,
-              before it can go for approval, and only a supervisor can approve or dispatch it.
+              A work order starts as a draft. Add the required safety steps and complete them before sending it for
+              approval. Only a supervisor can approve or send work to the floor.
             }
           </p>
         </div>
@@ -94,16 +94,15 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
           </p>
           <p class="mt-1 max-w-sm text-[13px] leading-relaxed text-slate-500">
             @if (auth.isSupervisor()) {
-              When a technician submits a work order it lands here. You can also switch role to Technician in the
-              sidebar and create one.
+              Submitted work orders appear here. Use Switch user to view the technician's work and create one.
             } @else {
-              Create one by hand, or let the three-agent diagnosis draft it for you on the Diagnose screen.
+              Create a work order to record a repair or inspection, or start a diagnosis to draft one.
             }
           </p>
           @if (auth.canUseAi()) {
             <div class="mt-5 flex gap-2">
               <a routerLink="/work-orders/new" class="btn-secondary">Create manually</a>
-              <a routerLink="/diagnose" class="btn-primary">Draft with the agents</a>
+              <a routerLink="/diagnose" class="btn-primary">Start diagnosis</a>
             </div>
           }
         </div>
@@ -143,9 +142,8 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
                     <span class="h-1.5 w-1.5 rounded-full" [class]="safetyDone(order) ? 'bg-emerald-400' : 'bg-amber-400'"></span>
                     {{ safetyLabel(order) }}
                   </span>
-                  <span class="font-mono">{{ id(order.id) }}</span>
                   @if (order.approvalActions.length > 0) {
-                    <span>{{ order.approvalActions.length }} {{ order.approvalActions.length === 1 ? 'audit entry' : 'audit entries' }}</span>
+                    <span>{{ order.approvalActions.length }} {{ order.approvalActions.length === 1 ? 'update' : 'updates' }}</span>
                   }
                 </div>
               </a>
@@ -213,10 +211,6 @@ export class WorkOrdersPage implements OnInit {
 
   actor(userId: string): string {
     return actorLabel(userId, this.auth.userId());
-  }
-
-  id(value: string): string {
-    return shortId(value, 8);
   }
 
   safetyDone(order: WorkOrder): boolean {

@@ -19,7 +19,7 @@ import { ApprovalAction } from '../core/models';
           }
           <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <p class="text-sm font-medium text-slate-100">{{ entry.label }}</p>
-            <span class="text-xs text-slate-500">by</span>
+            <span class="text-xs text-slate-500">Recorded by</span>
             <span class="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-300">{{ entry.actor }}</span>
           </div>
           <p class="mt-1 text-xs text-slate-500" [title]="entry.iso">{{ entry.when }} · {{ entry.relative }}</p>
@@ -30,7 +30,7 @@ import { ApprovalAction } from '../core/models';
           }
         </li>
       } @empty {
-        <li class="text-sm text-slate-500">No transitions recorded yet. Submitting the work order starts the trail.</li>
+        <li class="text-sm text-slate-500">No work order updates yet. Submit this work order to begin its history.</li>
       }
     </ol>
   `

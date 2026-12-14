@@ -67,7 +67,7 @@ interface NavItem {
 
         <div class="mt-auto space-y-3">
           <div class="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-            <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Demo role switch</p>
+            <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Switch user</p>
             <div class="mt-2 grid grid-cols-2 gap-1.5">
               @for (account of accounts; track account.username) {
                 <button
@@ -136,7 +136,7 @@ interface NavItem {
               class="hidden items-center gap-2 rounded-full border border-slate-800 bg-slate-900/60 px-3 py-1.5 text-[11px] text-slate-400 sm:inline-flex"
             >
               <span class="h-1.5 w-1.5 rounded-full" [class]="auth.isAuthenticated() ? 'bg-emerald-400' : 'bg-rose-400'"></span>
-              API {{ auth.isAuthenticated() ? 'session active' : 'signed out' }}
+              {{ auth.isAuthenticated() ? 'Connected' : 'Signed out' }}
             </span>
             <span class="rounded-full border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-[11px] font-medium text-slate-300">
               {{ auth.role() ?? '—' }}
@@ -198,8 +198,8 @@ export class ShellComponent {
     if (this.auth.canUseAi()) {
       items.push({
         path: '/ask',
-        label: 'Ask & cite',
-        hint: 'Grounded search over the corpus',
+        label: 'Ask the manuals',
+        hint: 'Answers quoted from plant documentation',
         icon: 'M10.5 4a6.5 6.5 0 1 0 4.06 11.58l4.23 4.23 1.41-1.41-4.23-4.23A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z'
       });
     }
@@ -214,16 +214,16 @@ export class ShellComponent {
     if (this.auth.canUseAi()) {
       items.push({
         path: '/diagnose',
-        label: 'Diagnose',
-        hint: 'Three-agent workflow',
+        label: 'Diagnose a fault',
+        hint: 'Guided fault diagnosis',
         icon: 'M12 3v2.5M12 18.5V21M4.6 7.2l2.1 1.2M17.3 15.6l2.1 1.2M4.6 16.8l2.1-1.2M17.3 8.4l2.1-1.2M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z'
       });
     }
 
     items.push({
       path: '/budget',
-      label: 'Budget',
-      hint: 'Cost governor meter',
+      label: 'Usage',
+      hint: 'Monthly AI allowance',
       icon: 'M3.5 7.5h17v10h-17v-10Zm0 3.5h17M7 14.5h2.5'
     });
 
@@ -232,21 +232,21 @@ export class ShellComponent {
 
   readonly pageTitle = computed(() => {
     const url = this.url();
-    if (url.startsWith('/ask')) return 'Ask and cite';
-    if (url.startsWith('/diagnose')) return 'Diagnose';
+    if (url.startsWith('/ask')) return 'Ask the manuals';
+    if (url.startsWith('/diagnose')) return 'Diagnose a fault';
     if (url.startsWith('/work-orders/new')) return 'New work order';
     if (url.startsWith('/work-orders/')) return 'Work order';
     if (url.startsWith('/work-orders')) return this.auth.isSupervisor() ? 'Pending approvals' : 'Work orders';
-    if (url.startsWith('/budget')) return 'Cost governor';
+    if (url.startsWith('/budget')) return 'Monthly AI allowance';
     return 'EquipFlow';
   });
 
   readonly pageHint = computed(() => {
     const url = this.url();
-    if (url.startsWith('/ask')) return 'Hybrid retrieval · cited answers · no generation';
-    if (url.startsWith('/diagnose')) return 'Symptom matcher → diagnostic planner → work order generator';
-    if (url.startsWith('/work-orders')) return 'Draft → pending approval → approved → dispatched';
-    if (url.startsWith('/budget')) return 'Reservations, spend and the hard cut-off';
+    if (url.startsWith('/ask')) return 'Answers quoted from plant documentation';
+    if (url.startsWith('/diagnose')) return 'Guided fault diagnosis';
+    if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
+    if (url.startsWith('/budget')) return 'Monthly AI allowance';
     return '';
   });
 
@@ -272,7 +272,7 @@ export class ShellComponent {
       },
       error: () => {
         this.switching.set(false);
-        this.switchError.set(`Could not switch to ${account.role}. Is the API running?`);
+        this.switchError.set(`Could not switch to ${account.role}. Please try again.`);
       }
     });
   }

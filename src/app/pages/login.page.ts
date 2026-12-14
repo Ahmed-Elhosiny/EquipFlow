@@ -29,41 +29,39 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
 
         <div class="relative max-w-lg">
           <h1 class="text-3xl font-semibold leading-tight tracking-tight text-slate-50">
-            Answers that name their page.<br />
-            Approvals a human signs.
+            Clear maintenance guidance.<br />
+            Work reviewed before action.
           </h1>
           <p class="mt-4 text-sm leading-relaxed text-slate-400">
-            EquipFlow reads the plant documentation, retrieves the passage that answers the question, and cites it.
-            Diagnosis runs through three specialised agents, and nothing reaches the floor without a supervisor.
+            Find answers in plant manuals, work through likely causes and prepare work orders. Supervisors review work
+            before it goes to the floor.
           </p>
 
           <ul class="mt-8 space-y-4">
             <li class="flex gap-3">
               <span class="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-[11px] font-mono text-amber-200">01</span>
               <div>
-                <p class="text-sm font-medium text-slate-200">Retrieval you can audit</p>
+                <p class="text-sm font-medium text-slate-200">Manual answers with page references</p>
                 <p class="mt-0.5 text-[13px] leading-relaxed text-slate-400">
-                  Vector search and keyword search fused, then a relevance threshold. Every answer shows its document,
-                  section, page and score.
+                  Read wording from plant documents and check the page before acting.
                 </p>
               </div>
             </li>
             <li class="flex gap-3">
               <span class="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-[11px] font-mono text-amber-200">02</span>
               <div>
-                <p class="text-sm font-medium text-slate-200">Three agents, one work order</p>
+                <p class="text-sm font-medium text-slate-200">Guided fault diagnosis</p>
                 <p class="mt-0.5 text-[13px] leading-relaxed text-slate-400">
-                  Symptom matcher, diagnostic and safety planner, work order generator. Each step is recorded and can be
-                  inspected afterwards.
+                  Work through likely causes, checks and safety steps, then review the work order.
                 </p>
               </div>
             </li>
             <li class="flex gap-3">
               <span class="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-[11px] font-mono text-amber-200">03</span>
               <div>
-                <p class="text-sm font-medium text-slate-200">Budget reserved before the call</p>
+                <p class="text-sm font-medium text-slate-200">Work reviewed before action</p>
                 <p class="mt-0.5 text-[13px] leading-relaxed text-slate-400">
-                  The cost governor estimates, reserves and refuses. A refusal is a structured 402, not an apology.
+                  A supervisor approves the work before anyone works on the machine.
                 </p>
               </div>
             </li>
@@ -71,7 +69,7 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
         </div>
 
         <p class="relative text-[11px] text-slate-600">
-          ITI assessment build · D5T3 · industrial field maintenance with a cost governor
+          Plant maintenance · work orders · safe approvals
         </p>
       </section>
 
@@ -89,7 +87,7 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
 
           <h2 class="text-xl font-semibold tracking-tight text-slate-50">Sign in</h2>
           <p class="mt-1 text-sm text-slate-400">
-            Pick a seeded account. The role decides what the API lets you do, and the UI follows it.
+            Choose your role to continue. Each role has a part in keeping maintenance work safe and organized.
           </p>
 
           <div class="mt-5 grid grid-cols-2 gap-2">
@@ -157,8 +155,7 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
           </form>
 
           <p class="mt-6 text-[11px] leading-relaxed text-slate-600">
-            The token is a JWT from <span class="font-mono text-slate-500">POST /api/auth/login</span>, stored in
-            localStorage and attached to every API call by an HTTP interceptor. It expires after 60 minutes.
+            Demo accounts are for demonstration. Choose a role to explore maintenance tasks.
           </p>
         </div>
       </section>

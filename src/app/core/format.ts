@@ -29,7 +29,7 @@ export function actorLabel(userId: string | null | undefined, currentUserId?: st
     return 'you';
   }
 
-  return `user ${shortId(userId, 6)}`;
+  return 'Plant team member';
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
@@ -156,7 +156,7 @@ export function statusStyle(status: WorkOrderStatus | string | null | undefined)
     case 'Cancelled':
       return { label: 'Cancelled', badge: 'border-slate-600/60 bg-slate-800/60 text-slate-400', dot: 'bg-slate-500' };
     default:
-      return { label: status ? String(status) : 'Unknown', badge: 'border-slate-600/60 bg-slate-800/60 text-slate-300', dot: 'bg-slate-400' };
+      return { label: 'Needs review', badge: 'border-slate-600/60 bg-slate-800/60 text-slate-300', dot: 'bg-slate-400' };
   }
 }
 
@@ -175,7 +175,7 @@ export function actionLabel(action: ApprovalActionType | string): string {
     case 'Cancelled':
       return 'Cancelled';
     default:
-      return String(action);
+      return 'Work updated';
   }
 }
 

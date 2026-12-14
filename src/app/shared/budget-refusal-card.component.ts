@@ -3,10 +3,6 @@ import { RouterLink } from '@angular/router';
 import { formatMoney } from '../core/format';
 import { BudgetRefusal } from '../core/models';
 
-/**
- * Renders the structured body the API returns with HTTP 402 when the Cost Governor
- * hard cut-off trips. The call never reaches the model.
- */
 @Component({
   selector: 'app-budget-refusal-card',
   standalone: true,
@@ -26,47 +22,47 @@ import { BudgetRefusal } from '../core/models';
             </svg>
           </span>
           <div>
-            <p class="text-sm font-semibold text-rose-100">Blocked by the Cost Governor</p>
-            <p class="text-[11px] uppercase tracking-wider text-rose-300/70">HTTP 402 · structured refusal</p>
+            <p class="text-sm font-semibold text-rose-100">Allowance used up</p>
           </div>
         </div>
-        <span class="rounded-full border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 font-mono text-[11px] text-rose-200">
-          {{ refusal().type }}
-        </span>
       </div>
 
       <div class="grid gap-4 px-5 py-4 sm:grid-cols-2">
         <div class="kv">
-          <p class="kv-key text-rose-300/60">Remaining budget</p>
+          <p class="kv-key text-rose-300/60">Left this month</p>
           <p class="font-mono text-xl font-semibold text-rose-100">{{ remaining() }}</p>
         </div>
         <div class="kv">
-          <p class="kv-key text-rose-300/60">Estimated cost of this run</p>
+          <p class="kv-key text-rose-300/60">What this job would have used</p>
           <p class="font-mono text-xl font-semibold text-rose-100">{{ estimated() }}</p>
         </div>
       </div>
 
       <div class="border-t border-rose-500/20 px-5 py-4">
-        <p class="text-[11px] uppercase tracking-wider text-rose-300/60">The API offered these options</p>
+        <p class="text-[11px] uppercase tracking-wider text-rose-300/60">What you can do</p>
         <ul class="mt-2 space-y-1.5">
-          @for (option of refusal().options; track $index) {
-            <li class="flex items-start gap-2 text-sm text-rose-100/90">
-              <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
-              {{ option }}
-            </li>
-          } @empty {
-            <li class="text-sm text-rose-100/70">No options were returned in the body.</li>
-          }
+          <li class="flex items-start gap-2 text-sm text-rose-100/90">
+            <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
+            Wait for the monthly reset
+          </li>
+          <li class="flex items-start gap-2 text-sm text-rose-100/90">
+            <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
+            Ask a manager to raise the allowance
+          </li>
+          <li class="flex items-start gap-2 text-sm text-rose-100/90">
+            <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
+            Use a cheaper level of assistance
+          </li>
         </ul>
         <p class="mt-3 text-xs leading-relaxed text-rose-200/60">
-          The request was refused before any model call: the reservation check runs first, so nothing was spent. That is
-          the point of the feature, not a failure of the demo.
+          This job could not be started because the monthly allowance for AI assistance is finished. It resets on the
+          first of the month.
         </p>
         <a
           routerLink="/budget"
           class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-100 transition hover:bg-rose-500/20"
         >
-          Open the budget meter
+          View monthly allowance
           <span aria-hidden="true">→</span>
         </a>
       </div>

@@ -18,10 +18,10 @@ export interface DemoAccount {
 
 /** The four seeded users, in the order the demo walks through them. */
 export const DEMO_ACCOUNTS: DemoAccount[] = [
-  { username: 'technician', role: 'Technician', blurb: 'Asks the corpus, drafts and submits work orders' },
-  { username: 'engineer', role: 'Engineer', blurb: 'Same AI access, deeper diagnostic work' },
-  { username: 'manager', role: 'Manager', blurb: 'Opens any work order by id, cannot approve' },
-  { username: 'supervisor', role: 'Supervisor', blurb: 'Approves and dispatches. No AI access' }
+  { username: 'technician', role: 'Technician', blurb: 'Raises and submits work orders' },
+  { username: 'engineer', role: 'Engineer', blurb: 'Investigates faults and plans maintenance checks' },
+  { username: 'manager', role: 'Manager', blurb: 'Reviews plant work and manages maintenance priorities' },
+  { username: 'supervisor', role: 'Supervisor', blurb: 'Approves work before anyone touches the machine' }
 ];
 
 /** Ready-made questions for the demo, matched to sections that exist in the seed corpus. */
