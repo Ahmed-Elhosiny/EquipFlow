@@ -148,6 +148,8 @@ export function statusStyle(status: WorkOrderStatus | string | null | undefined)
       return { label: 'Draft', badge: 'border-slate-600/60 bg-slate-800/60 text-slate-300', dot: 'bg-slate-400' };
     case 'PendingApproval':
       return { label: 'Pending approval', badge: 'border-sky-500/40 bg-sky-500/10 text-sky-200', dot: 'bg-sky-400' };
+    case 'Pending':
+      return { label: 'Waiting for approval', badge: 'border-sky-500/40 bg-sky-500/10 text-sky-200', dot: 'bg-sky-400' };
     case 'Approved':
       return { label: 'Approved', badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200', dot: 'bg-emerald-400' };
     case 'Rejected':

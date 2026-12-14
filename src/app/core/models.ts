@@ -111,6 +111,15 @@ export interface BudgetSummary {
   recentRuns: RunHistory[];
 }
 
+export interface AllowanceRequest {
+  id: string;
+  requestedAmount: number;
+  reason: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
 /** Body of the HTTP 402 response (snake_case on the wire, by design in the API). */
 export interface BudgetRefusal {
   type: string;

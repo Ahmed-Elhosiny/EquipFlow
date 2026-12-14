@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { formatMoney } from '../core/format';
 import { BudgetRefusal } from '../core/models';
 
@@ -47,7 +47,9 @@ import { BudgetRefusal } from '../core/models';
           </li>
           <li class="flex items-start gap-2 text-sm text-rose-100/90">
             <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
-            Ask a manager to raise the allowance
+            <button type="button" class="text-left hover:text-rose-50" (click)="openAllowanceRequest()">
+              Ask your supervisor to raise the allowance
+            </button>
           </li>
           <li class="flex items-start gap-2 text-sm text-rose-100/90">
             <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
@@ -55,7 +57,7 @@ import { BudgetRefusal } from '../core/models';
           </li>
         </ul>
         <p class="mt-3 text-xs leading-relaxed text-rose-200/60">
-          This job could not be started because the monthly allowance for AI assistance is finished. It resets on the
+          This job could not start because this month's allowance for maintenance help is used up. It renews on the
           first of the month.
         </p>
         <a
@@ -70,8 +72,15 @@ import { BudgetRefusal } from '../core/models';
   `
 })
 export class BudgetRefusalCardComponent {
+  private readonly router = inject(Router);
   readonly refusal = input.required<BudgetRefusal>();
 
   readonly remaining = computed(() => formatMoney(this.refusal().remaining_budget_usd));
   readonly estimated = computed(() => formatMoney(this.refusal().estimated_cost_usd));
+
+  async openAllowanceRequest(): Promise<void> {
+    if (await this.router.navigate(['/budget'], { fragment: 'allowance-request' })) {
+      document.getElementById('allowance-request')?.focus();
+    }
+  }
 }
