@@ -31,7 +31,7 @@ export function actorLabel(userId: string | null | undefined, currentUserId?: st
 }
 
 export function allowanceRequesterName(userId: string): string {
-  return DEMO_ACCOUNTS.find((account) => account.userId.toLowerCase() === userId.toLowerCase())?.username ?? 'Another user';
+  return DEMO_ACCOUNTS.find((account) => account.userId.toLowerCase() === userId.toLowerCase())?.role ?? 'Another user';
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
