@@ -51,7 +51,7 @@ import { BudgetRefusal } from '../core/models';
           </li>
           <li class="flex items-start gap-2 text-sm text-rose-100/90">
             <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
-            Use a cheaper level of assistance
+            Write the work order by hand on the Work orders screen
           </li>
         </ul>
         <p class="mt-3 text-xs leading-relaxed text-rose-200/60">

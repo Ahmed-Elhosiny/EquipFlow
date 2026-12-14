@@ -209,7 +209,7 @@ interface PipelineStep {
         }
 
         @if (analysis.draft || analysis.diagnosticPlan) {
-          <div class="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+          <div [class]="analysis.draft ? 'grid gap-5 lg:grid-cols-[1.4fr_1fr]' : 'grid grid-cols-1 gap-5'">
             <div class="space-y-5">
               @if (analysis.draft; as draft) {
                 <section class="panel overflow-hidden">
@@ -312,7 +312,10 @@ interface PipelineStep {
                 <section class="panel panel-pad">
                   <div class="flex items-center justify-between">
                     <p class="eyebrow">Safety checklist</p>
-                    <span class="font-mono text-[11px] text-slate-500">{{ plan.safetyPrerequisites.length }} items</span>
+                    <span class="font-mono text-[11px] text-slate-500">
+                      {{ plan.safetyPrerequisites.length }}
+                      {{ plan.safetyPrerequisites.length === 1 ? 'step' : 'steps' }}
+                    </span>
                   </div>
                   <ul class="mt-3 space-y-2">
                     @for (item of plan.safetyPrerequisites; track $index) {
