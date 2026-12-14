@@ -1,7 +1,18 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { describeError, readBudgetRefusal, ApiService } from '../core/api.service';
 import { DEMO_QUESTIONS } from '../core/config';
-import { BudgetRefusal, ChatCitation, SearchResult } from '../core/models';
+import { formatRelative } from '../core/format';
+import {
+  BudgetRefusal,
+  ChatCitation,
+  ConversationDetail,
+  ConversationMessage,
+  ConversationSummary,
+  SearchResult
+} from '../core/models';
 import { BudgetRefusalCardComponent } from '../shared/budget-refusal-card.component';
 import { CitationPanelComponent } from '../shared/citation-panel.component';
 import { RichTextComponent } from '../shared/rich-text.component';
@@ -28,7 +39,55 @@ interface Turn {
         </p>
       </header>
 
-      @if (turns().length === 0 && !pending()) {
+      <section class="panel overflow-hidden">
+        <div class="flex flex-wrap gap-2 p-4">
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="recentOpen.set(!recentOpen())"
+            [attr.aria-expanded]="recentOpen()"
+            [attr.aria-controls]="recentOpen() ? 'recent-conversations' : null"
+          >
+            Recent conversations
+          </button>
+          <button type="button" class="btn-secondary" (click)="newConversation()">New conversation</button>
+        </div>
+        @if (recentOpen()) {
+          <div id="recent-conversations" class="border-t border-slate-800/80 px-4 py-3">
+            @if (conversationsLoading()) {
+              <p class="text-sm text-slate-400" role="status">Loading conversations…</p>
+            } @else if (conversationsError()) {
+              <p class="text-sm text-rose-300" role="alert">{{ conversationsError() }}</p>
+            } @else if (conversations().length === 0) {
+              <p class="text-sm text-slate-400">No conversations yet.</p>
+            } @else {
+              <ul class="divide-y divide-slate-800/70">
+                @for (conversation of conversations(); track conversation.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="w-full rounded-lg px-2 py-3 text-left transition hover:bg-slate-900/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+                      (click)="openConversation(conversation.id)"
+                    >
+                      <span class="block truncate text-sm font-medium text-slate-100">{{ conversation.title }}</span>
+                      <span class="mt-1 block text-xs text-slate-500">
+                        {{ conversation.messageCount }} {{ conversation.messageCount === 1 ? 'message' : 'messages' }}
+                        · Last used {{ lastUsed(conversation.updatedAtUtc) }}
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </section>
+
+      @if (loadingConversation()) {
+        <section class="panel panel-pad" role="status">Loading conversation…</section>
+      }
+
+      @if (turns().length === 0 && !pending() && !loadingConversation()) {
         <section class="panel panel-pad">
           <p class="text-sm text-slate-400">Ask about anything in the plant manuals.</p>
           <div class="mt-4 flex flex-wrap gap-2">
@@ -116,7 +175,11 @@ interface Turn {
               ></textarea>
               <span class="pointer-events-none absolute bottom-2.5 right-3 font-mono text-[10px] text-slate-600">⏎</span>
             </div>
-            <button type="submit" class="btn-primary h-[42px] px-5 sm:min-w-[7.5rem]" [disabled]="pending() || query().trim().length === 0">
+            <button
+              type="submit"
+              class="btn-primary h-[42px] px-5 sm:min-w-[7.5rem]"
+              [disabled]="pending() || loadingConversation() || query().trim().length === 0"
+            >
               @if (pending()) {
                 <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"></span>
                 Asking
@@ -132,16 +195,84 @@ interface Turn {
 })
 export class ChatPage {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly exampleQuestions = DEMO_QUESTIONS.slice(0, 2);
 
   readonly query = signal('');
   readonly turns = signal<Turn[]>([]);
   readonly pending = signal(false);
+  readonly loadingConversation = signal(false);
   readonly error = signal<string | null>(null);
   readonly refusal = signal<BudgetRefusal | null>(null);
   readonly manualRefusal = signal(false);
+  readonly recentOpen = signal(false);
+  readonly conversations = signal<ConversationSummary[]>([]);
+  readonly conversationsLoading = signal(false);
+  readonly conversationsError = signal<string | null>(null);
   private conversationId: string | null = null;
+
+  constructor() {
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('id')),
+        distinctUntilChanged(),
+        switchMap((id) => {
+          this.conversationId = id;
+          this.query.set('');
+          this.turns.set([]);
+          this.error.set(null);
+          this.refusal.set(null);
+          this.manualRefusal.set(false);
+
+          if (!id) {
+            this.loadingConversation.set(false);
+            return of(null);
+          }
+
+          this.loadingConversation.set(true);
+          return this.api.getConversation(id).pipe(
+            map((conversation) => ({ id, turns: toTurns(conversation) })),
+            catchError((error: unknown) => {
+              this.loadingConversation.set(false);
+              this.error.set(describeError(error));
+              return of(null);
+            })
+          );
+        }),
+        takeUntilDestroyed()
+      )
+      .subscribe((result) => {
+        if (!result) {
+          return;
+        }
+
+        this.turns.set(result.turns);
+        this.loadingConversation.set(false);
+      });
+
+    this.loadConversations();
+  }
+
+  lastUsed(updatedAtUtc: string): string {
+    return formatRelative(updatedAtUtc) || 'Time unavailable';
+  }
+
+  openConversation(id: string): void {
+    void this.router.navigate(['/chat', id]);
+  }
+
+  newConversation(): void {
+    this.conversationId = null;
+    this.query.set('');
+    this.turns.set([]);
+    this.error.set(null);
+    this.refusal.set(null);
+    this.manualRefusal.set(false);
+    this.recentOpen.set(false);
+    void this.router.navigateByUrl('/chat');
+  }
 
   valueOf(event: Event): string {
     return (event.target as HTMLTextAreaElement).value;
@@ -159,7 +290,7 @@ export class ChatPage {
   ask(event?: Event): void {
     event?.preventDefault();
     const question = this.query().trim();
-    if (!question || this.pending()) {
+    if (!question || this.pending() || this.loadingConversation()) {
       return;
     }
 
@@ -174,11 +305,14 @@ export class ChatPage {
       next: (answer) => {
         this.pending.set(false);
         if (answer.isRefusal) {
-          this.turns.update((turns) => turns.slice(0, -1));
           this.manualRefusal.set(true);
           return;
         }
         this.conversationId = answer.conversationId;
+        if (this.route.snapshot.paramMap.get('id') !== answer.conversationId) {
+          void this.router.navigate(['/chat', answer.conversationId], { replaceUrl: true });
+        }
+        this.loadConversations();
         this.turns.update((turns) => [
           ...turns,
           { role: 'assistant', content: answer.answer, citations: answer.citations.map(toSearchResult) }
@@ -186,7 +320,6 @@ export class ChatPage {
       },
       error: (error: unknown) => {
         this.pending.set(false);
-        this.turns.update((turns) => turns.slice(0, -1));
         const blocked = readBudgetRefusal(error);
         if (blocked) {
           this.refusal.set(blocked);
@@ -196,6 +329,64 @@ export class ChatPage {
       }
     });
   }
+
+  private loadConversations(): void {
+    this.conversationsLoading.set(true);
+    this.conversationsError.set(null);
+    this.api.listConversations().subscribe({
+      next: (conversations) => {
+        this.conversations.set(conversations);
+        this.conversationsLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.conversationsLoading.set(false);
+        this.conversationsError.set(describeError(error));
+      }
+    });
+  }
+}
+
+function toTurns(conversation: ConversationDetail): Turn[] {
+  return [...conversation.messages]
+    .sort((left, right) => Date.parse(left.createdAtUtc) - Date.parse(right.createdAtUtc))
+    .reduce<Turn[]>((turns, message) => {
+      const role = message.role.toLowerCase();
+      if (role === 'user') {
+        turns.push({ role, content: message.content, citations: [] });
+      } else if (role === 'assistant') {
+        turns.push({ role, content: message.content, citations: storedCitations(message) });
+      }
+      return turns;
+    }, []);
+}
+
+function storedCitations(message: ConversationMessage): SearchResult[] {
+  if (!message.metadata) {
+    return [];
+  }
+
+  const metadata: unknown = JSON.parse(message.metadata);
+  if (!isRecord(metadata) || !Array.isArray(metadata['citations'])) {
+    return [];
+  }
+
+  return metadata['citations'].flatMap((item: unknown) => {
+    if (!isRecord(item) || typeof item['documentTitle'] !== 'string') {
+      return [];
+    }
+
+    return [
+      toSearchResult({
+        documentTitle: item['documentTitle'],
+        section: typeof item['section'] === 'string' ? item['section'] : null,
+        page: typeof item['page'] === 'number' ? item['page'] : null
+      })
+    ];
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
 function toSearchResult(citation: ChatCitation): SearchResult {

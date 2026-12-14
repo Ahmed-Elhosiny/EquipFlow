@@ -10,6 +10,7 @@ import {
   AnalyzeResponse,
   BudgetSummary,
   ChatAnswer,
+  ConversationDetail,
   ConversationSummary,
   CreateWorkOrderBody,
   DocumentSummary,
@@ -141,9 +142,8 @@ export class ApiService {
     });
   }
 
-  /** shortcut: loose return type, no screen reads the detail yet; type it when one does. */
-  getConversation(id: string): Observable<unknown> {
-    return this.http.get<unknown>(`${this.base}/api/conversations/${id}`);
+  getConversation(id: string): Observable<ConversationDetail> {
+    return this.http.get<ConversationDetail>(`${this.base}/api/conversations/${id}`);
   }
 
   listConversations(): Observable<ConversationSummary[]> {

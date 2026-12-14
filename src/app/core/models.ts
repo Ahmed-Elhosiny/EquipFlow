@@ -226,10 +226,27 @@ export interface ChatTurn {
   citations?: ChatCitation[];
 }
 
+export interface ConversationMessage {
+  id: string;
+  role: string;
+  content: string;
+  metadata: string | null;
+  createdAtUtc: string;
+}
+
+export interface ConversationDetail {
+  id: string;
+  title: string;
+  userId: string;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+  messages: ConversationMessage[];
+}
+
 export interface ConversationSummary {
   id: string;
   title: string;
-  updatedAt: string;
+  updatedAtUtc: string;
   messageCount: number;
 }
 

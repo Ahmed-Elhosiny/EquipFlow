@@ -20,6 +20,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/ask.page').then((module) => module.AskPage)
       },
       {
+        path: 'chat/:id',
+        canActivate: [roleGuard([...AI_ROLES])],
+        loadComponent: () => import('./pages/chat.page').then((module) => module.ChatPage)
+      },
+      {
         path: 'chat',
         canActivate: [roleGuard([...AI_ROLES])],
         loadComponent: () => import('./pages/chat.page').then((module) => module.ChatPage)

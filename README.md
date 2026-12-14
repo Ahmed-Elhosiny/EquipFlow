@@ -47,7 +47,7 @@ src/app/
   core/       API client, authentication, configuration, models and utilities
   shared/     Reusable UI such as citations, rich text and budget refusal
   layout/     Application shell and navigation
-  pages/      Login, ask, work orders, diagnose and budget
+  pages/      Login, ask, chat, work orders, diagnose and budget
 ```
 
 ## Stack
@@ -98,4 +98,4 @@ The cost governor estimates and reserves budget for agent work, then reconciles 
 
 ## What is honest about this build
 
-The corpus is synthetic. The screenshots were captured from a run against a mock API, not the live backend. There are no tests. There is no chat screen. The supervisor has no AI access by design. The analyze call cannot report live progress.
+The corpus is synthetic. The screenshots were captured from a run against a mock API, not the live backend. There are no tests. The chat screen can reopen saved conversations and their sources. The supervisor has no AI access by design. The analyze call cannot report live progress.
