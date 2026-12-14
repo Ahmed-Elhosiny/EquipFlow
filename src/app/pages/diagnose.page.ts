@@ -101,7 +101,7 @@ interface PipelineStep {
               <span class="h-1.5 w-1.5 animate-pulseSoft rounded-full bg-amber-400"></span>
               {{ elapsedLabel() }} elapsed
             </span>
-          } @else if (recordedRun()) {
+          } @else if (!requestRefused() && (result()?.status === 'PartialSuccess' || recordedRun())) {
             <span class="rounded-full border border-slate-700/70 bg-slate-950/50 px-2.5 py-1 font-mono text-[11px] text-slate-400">
               {{ runStatus() }}
             </span>
@@ -117,7 +117,7 @@ interface PipelineStep {
                 </span>
                 @if (running()) {
                   <span class="h-1.5 w-1.5 animate-pulseSoft rounded-full bg-amber-400"></span>
-                } @else if (durationFor(step.name); as duration) {
+                } @else if (!requestRefused() && durationFor(step.name); as duration) {
                   <span class="font-mono text-[11px] text-emerald-300">{{ duration }}</span>
                 } @else {
                   <span class="h-1.5 w-1.5 rounded-full bg-slate-700"></span>
@@ -393,7 +393,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
     }
   ];
 
-  readonly symptom = signal(DEMO_SYMPTOM);
+  readonly symptom = signal('');
   readonly equipmentHint = signal('P-101');
   readonly createEquipment = signal('');
   readonly equipment = signal<Equipment[]>([]);
@@ -415,12 +415,18 @@ export class DiagnosePage implements OnInit, OnDestroy {
   private referenceSubscription: Subscription | null = null;
 
   readonly runStatus = computed(() => {
+    if (this.result()?.status === 'PartialSuccess') {
+      return 'Stopped early';
+    }
+
     const run = this.recordedRun();
     if (!run) {
       return '';
     }
     return run.status === 'Success' ? 'Completed' : 'Review needed';
   });
+
+  readonly requestRefused = computed(() => this.refusal() !== null || this.result()?.status === 'Refused');
 
   readonly elapsedLabel = computed(() => {
     const seconds = Math.floor(this.elapsed() / 1000);

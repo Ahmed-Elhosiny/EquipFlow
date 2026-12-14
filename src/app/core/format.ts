@@ -102,14 +102,15 @@ export function formatMoney(value: number | null | undefined): string {
     return '—';
   }
 
-  const abs = Math.abs(value);
-  const digits = abs > 0 && abs < 1 ? 4 : 2;
+  if (value > 0 && Math.round(value * 100) === 0) {
+    return 'less than $0.01';
+  }
 
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency: 'USD',
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(value);
 }
 

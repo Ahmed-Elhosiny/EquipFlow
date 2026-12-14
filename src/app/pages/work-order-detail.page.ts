@@ -503,7 +503,7 @@ export class WorkOrderDetailPage implements OnInit {
     this.workOrderId = this.route.snapshot.paramMap.get('id') ?? '';
 
     if (this.route.snapshot.queryParamMap.get('created') === '1') {
-      this.banner.set('Draft created. Add its safety prerequisites, then submit it for approval.');
+      this.banner.set('Draft created. Add its safety steps, then submit it for approval.');
       void this.router.navigate([], {
         relativeTo: this.route,
         queryParams: {},

@@ -110,15 +110,17 @@ import { BudgetSummary, RunHistory } from '../core/models';
               </li>
             </ol>
 
-            <div class="mt-4 rounded-xl border border-rose-500/25 bg-rose-950/20 p-3">
-              <p class="text-[12px] font-medium text-rose-200">Allowance used up</p>
-              <p class="mt-1 text-[11.5px] leading-relaxed text-rose-200/70">
-                New AI-assisted jobs cannot start until the monthly allowance resets on the first of the month.
-              </p>
-              <a routerLink="/diagnose" class="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-rose-200 hover:text-rose-100">
-                Start diagnosis <span aria-hidden="true">→</span>
-              </a>
-            </div>
+            @if (summary.available <= 0) {
+              <div class="mt-4 rounded-xl border border-rose-500/25 bg-rose-950/20 p-3">
+                <p class="text-[12px] font-medium text-rose-200">Allowance used up</p>
+                <p class="mt-1 text-[11.5px] leading-relaxed text-rose-200/70">
+                  New AI-assisted jobs cannot start until the monthly allowance resets on the first of the month.
+                </p>
+                <a routerLink="/diagnose" class="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-rose-200 hover:text-rose-100">
+                  Start diagnosis <span aria-hidden="true">→</span>
+                </a>
+              </div>
+            }
           </section>
         </div>
 
