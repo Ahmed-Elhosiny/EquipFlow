@@ -202,6 +202,13 @@ export class ShellComponent {
         hint: 'Answers quoted from plant documentation',
         icon: 'M10.5 4a6.5 6.5 0 1 0 4.06 11.58l4.23 4.23 1.41-1.41-4.23-4.23A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z'
       });
+
+      items.push({
+        path: '/chat',
+        label: 'Chat',
+        hint: 'Ask about the manuals',
+        icon: 'M4 5h16v11H8l-4 4V5Zm4 4h8M8 12h5'
+      });
     }
 
     items.push({
@@ -240,6 +247,7 @@ export class ShellComponent {
   readonly pageTitle = computed(() => {
     const url = this.url();
     if (url.startsWith('/ask')) return 'Ask the manuals';
+    if (url.startsWith('/chat')) return 'Chat with the plant documentation';
     if (url.startsWith('/diagnose')) return 'Diagnose a fault';
     if (url.startsWith('/machines')) return 'Machines';
     if (url.startsWith('/work-orders/new')) return 'New work order';
@@ -252,6 +260,7 @@ export class ShellComponent {
   readonly pageHint = computed(() => {
     const url = this.url();
     if (url.startsWith('/ask')) return 'Answers quoted from plant documentation';
+    if (url.startsWith('/chat')) return 'Ask about the manuals';
     if (url.startsWith('/diagnose')) return 'Guided fault diagnosis';
     if (url.startsWith('/machines')) return 'Plant equipment';
     if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
