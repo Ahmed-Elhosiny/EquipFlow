@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -213,7 +214,7 @@ export class ChatPage {
   readonly conversationsError = signal<string | null>(null);
   private conversationId: string | null = null;
 
-  constructor() {
+  constructor(private readonly location: Location) {
     this.route.paramMap
       .pipe(
         map((params) => params.get('id')),
@@ -319,7 +320,7 @@ export class ChatPage {
           { role: 'assistant', content: answer.answer, citations: answer.citations.map(toSearchResult) }
         ]);
         if (this.route.snapshot.paramMap.get('id') !== answer.conversationId) {
-          void this.router.navigate(['/chat', answer.conversationId], { replaceUrl: true });
+          this.location.replaceState('/chat/' + answer.conversationId);
         }
       },
       error: (error: unknown) => {
