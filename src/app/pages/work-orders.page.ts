@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { RouterLink } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { actorLabel, allowanceRequesterName, formatDateTime, formatMoney } from '../core/format';
-import { AllowanceRequestSummary, WorkOrder } from '../core/models';
+import { actorLabel, formatDateTime } from '../core/format';
+import { WorkOrder } from '../core/models';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
 
 type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' | 'Dispatched';
@@ -152,61 +152,6 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
         </ul>
       }
 
-      @if (canReviewAllowanceRequests()) {
-        <section class="panel overflow-hidden" aria-labelledby="allowance-requests-title">
-          <div class="border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
-            <h2 id="allowance-requests-title" class="text-sm font-semibold text-slate-100">Allowance requests</h2>
-            <p class="mt-1 text-[11px] text-slate-500">People asking for a bigger monthly allowance.</p>
-          </div>
-
-          @if (allowanceReviewError()) {
-            <p class="px-5 py-3 text-sm text-rose-300" role="alert">{{ allowanceReviewError() }}</p>
-          }
-
-          @if (allowanceRequestsError()) {
-            <p class="px-5 py-4 text-sm text-rose-300" role="alert">{{ allowanceRequestsError() }}</p>
-          } @else if (allowanceRequestsLoading()) {
-            <p class="px-5 py-4 text-sm text-slate-400" role="status">Loading requests…</p>
-          } @else if (allowanceRequests().length === 0) {
-            <p class="px-5 py-6 text-sm text-slate-400">No allowance requests waiting.</p>
-          } @else {
-            <ul class="divide-y divide-slate-800/70">
-              @for (request of allowanceRequests(); track request.id) {
-                <li class="flex flex-wrap items-start gap-x-5 gap-y-3 px-5 py-4">
-                  <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <p class="text-sm font-medium text-slate-100">{{ requesterName(request.userId) }}</p>
-                      <p class="font-mono text-sm text-amber-200">{{ money(request.requestedAmount) }}</p>
-                    </div>
-                    <p class="mt-1 whitespace-pre-wrap break-words text-[12px] text-slate-400">{{ request.reason }}</p>
-                    <time class="mt-2 block text-[11px] text-slate-500" [attr.datetime]="request.createdAt">
-                      {{ when(request.createdAt) }}
-                    </time>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button
-                      type="button"
-                      class="btn-primary"
-                      [disabled]="reviewingAllowanceRequestId() !== null || allowanceRequestsLoading()"
-                      (click)="reviewAllowanceRequest(request.id, true)"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-secondary"
-                      [disabled]="reviewingAllowanceRequestId() !== null || allowanceRequestsLoading()"
-                      (click)="reviewAllowanceRequest(request.id, false)"
-                    >
-                      Turn down
-                    </button>
-                  </div>
-                </li>
-              }
-            </ul>
-          }
-        </section>
-      }
     </div>
   `
 })
@@ -227,16 +172,6 @@ export class WorkOrdersPage implements OnInit {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly activeFilter = signal<FilterKey>('all');
-  readonly allowanceRequests = signal<AllowanceRequestSummary[]>([]);
-  readonly allowanceRequestsLoading = signal(true);
-  readonly allowanceRequestsError = signal<string | null>(null);
-  readonly allowanceReviewError = signal<string | null>(null);
-  readonly reviewingAllowanceRequestId = signal<string | null>(null);
-
-  readonly canReviewAllowanceRequests = computed(() => {
-    const role = this.auth.role();
-    return role === 'Supervisor' || role === 'Manager';
-  });
 
   readonly visibleOrders = computed(() => {
     const filter = this.activeFilter();
@@ -251,9 +186,6 @@ export class WorkOrdersPage implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
-    if (this.canReviewAllowanceRequests()) {
-      this.loadAllowanceRequests();
-    }
 
     const request = this.auth.isSupervisor() ? this.api.pendingApprovals() : this.api.myWorkOrders();
 
@@ -282,34 +214,6 @@ export class WorkOrdersPage implements OnInit {
     return actorLabel(userId, this.auth.userId());
   }
 
-  requesterName(userId: string): string {
-    return allowanceRequesterName(userId);
-  }
-
-  money(amount: number): string {
-    return formatMoney(amount);
-  }
-
-  reviewAllowanceRequest(id: string, isApproved: boolean): void {
-    if (this.reviewingAllowanceRequestId() !== null) {
-      return;
-    }
-
-    this.reviewingAllowanceRequestId.set(id);
-    this.allowanceReviewError.set(null);
-    this.api.reviewAllowanceRequest(id, isApproved).subscribe({
-      next: () => {
-        this.allowanceRequests.update((requests) => requests.filter((request) => request.id !== id));
-        this.reviewingAllowanceRequestId.set(null);
-        this.loadAllowanceRequests();
-      },
-      error: (error: unknown) => {
-        this.reviewingAllowanceRequestId.set(null);
-        this.allowanceReviewError.set(describeError(error));
-      }
-    });
-  }
-
   safetyDone(order: WorkOrder): boolean {
     const mandatory = order.safetyPrerequisites.filter((item) => item.isMandatory);
     return mandatory.length > 0 && mandatory.every((item) => !!item.completedAtUtc);
@@ -325,18 +229,4 @@ export class WorkOrdersPage implements OnInit {
     return `${done}/${all.length} safety steps done`;
   }
 
-  private loadAllowanceRequests(): void {
-    this.allowanceRequestsLoading.set(true);
-    this.allowanceRequestsError.set(null);
-    this.api.pendingAllowanceRequests().subscribe({
-      next: (requests) => {
-        this.allowanceRequests.set(requests);
-        this.allowanceRequestsLoading.set(false);
-      },
-      error: (error: unknown) => {
-        this.allowanceRequestsLoading.set(false);
-        this.allowanceRequestsError.set(describeError(error));
-      }
-    });
-  }
 }

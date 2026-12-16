@@ -1,25 +1,28 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { describeError, ApiService } from '../core/api.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
+import { AuthService } from '../core/auth.service';
 import { DEMO_QUESTIONS } from '../core/config';
-import { DocumentSummary, SearchResponse, SearchResult } from '../core/models';
+import { BudgetRefusal, DocumentSummary, DocumentType, SearchResponse, SearchResult } from '../core/models';
+import { BudgetRefusalCardComponent } from '../shared/budget-refusal-card.component';
 import { CitationPanelComponent } from '../shared/citation-panel.component';
 import { RichTextComponent } from '../shared/rich-text.component';
+import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component';
 
 @Component({
   selector: 'app-ask-page',
   standalone: true,
-  imports: [RichTextComponent, CitationPanelComponent],
+  imports: [RichTextComponent, CitationPanelComponent, BudgetRefusalCardComponent, RunDrawerComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="eyebrow">Manual search</p>
+          <p class="eyebrow">Ask the manuals</p>
           <h1 class="page-title mt-1">Ask the plant documentation</h1>
           <p class="page-sub max-w-2xl">
-            Ask a question about a machine. The answer is quoted word for word from the plant documentation, with the
-            page it came from, so it can be checked against the manual.
+            The answer is quoted word for word from the plant documentation, with the page it came from, so it can be
+            checked against the manual. When the manuals do not cover the question, it says so instead of guessing.
           </p>
         </div>
         <div class="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-2">
@@ -67,12 +70,97 @@ import { RichTextComponent } from '../shared/rich-text.component';
             <button type="button" class="chip" (click)="askChip(question)">{{ question }}</button>
           }
         </div>
+        <p class="mt-2 text-[11px] leading-relaxed text-slate-600">
+          The last question is deliberately outside the corpus: no K-501 exists in this plant, so the answer should be a
+          refusal.
+        </p>
       </section>
+
+      <!-- Add a manual -->
+      @if (canAddManuals()) {
+        <details class="panel overflow-hidden">
+          <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-3 transition hover:bg-slate-900/60">
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-800 text-amber-200">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5">
+                <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span class="min-w-0">
+              <span class="block text-[13px] font-medium text-slate-200">Add a manual</span>
+              <span class="block text-[11px] text-slate-500">A PDF or DOCX is chunked and embedded, then it can be cited</span>
+            </span>
+            <span class="ml-auto shrink-0 text-slate-600">▾</span>
+          </summary>
+
+          <form class="border-t border-slate-800/80 px-5 py-4" (submit)="upload($event)">
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label class="label" for="manual-file">File</label>
+                <input
+                  id="manual-file"
+                  type="file"
+                  accept=".pdf,.docx"
+                  class="input file:mr-3 file:rounded-md file:border-0 file:bg-slate-800 file:px-2.5 file:py-1 file:text-[12px] file:text-slate-200"
+                  (change)="pickFile($event)"
+                />
+              </div>
+              <div>
+                <label class="label" for="manual-type">Document type</label>
+                <select id="manual-type" class="input" [value]="uploadType()" (change)="setType(valueOf($event))">
+                  @for (type of documentTypes; track type) {
+                    <option [value]="type">{{ typeLabel(type) }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="manual-source">Source library</label>
+                <input id="manual-source" class="input" type="text" placeholder="Plant documentation library"
+                  [value]="uploadSource()" (input)="uploadSource.set(valueOf($event))" />
+              </div>
+              <div>
+                <label class="label" for="manual-version">Revision</label>
+                <input id="manual-version" class="input" type="text" placeholder="3.2"
+                  [value]="uploadVersion()" (input)="uploadVersion.set(valueOf($event))" />
+              </div>
+              <div>
+                <label class="label" for="manual-section">Section</label>
+                <input id="manual-section" class="input" type="text" placeholder="Maintenance"
+                  [value]="uploadSection()" (input)="uploadSection.set(valueOf($event))" />
+              </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+              <button type="submit" class="btn-primary" [disabled]="uploading() || !file()">
+                @if (uploading()) {
+                  <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"></span>
+                  Uploading and indexing
+                } @else {
+                  Upload and index
+                }
+              </button>
+              <p class="text-[11px] leading-relaxed text-slate-500">Manager only. PDF and DOCX, text-based files.</p>
+            </div>
+
+            @if (uploadError()) {
+              <p class="mt-3 text-[12px] text-rose-300" role="alert">{{ uploadError() }}</p>
+            }
+            @if (uploaded()) {
+              <p class="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-200" role="status">
+                {{ uploaded() }}
+              </p>
+            }
+          </form>
+        </details>
+      }
 
       @if (error()) {
         <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
           {{ error() }}
         </div>
+      }
+
+      @if (refusal(); as blocked) {
+        <app-budget-refusal-card [refusal]="blocked" />
       }
 
       @if (loading()) {
@@ -90,23 +178,44 @@ import { RichTextComponent } from '../shared/rich-text.component';
 
       @if (!loading() && response(); as result) {
         @if (result.isRefusal) {
+          <!-- A refusal is a result, not an error -->
           <section class="panel overflow-hidden">
-            <div class="flex items-center gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
-              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-slate-300">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
-                  <path d="M12 8v5M12 16.5v.5" stroke-linecap="round" />
-                  <circle cx="12" cy="12" r="9" />
-                </svg>
-              </span>
-              <div>
-                <p class="text-sm font-semibold text-slate-100">No matching passage found</p>
-                <p class="text-[11px] uppercase tracking-wider text-slate-500">Try another search</p>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
+              <div class="flex items-center gap-2.5">
+                <span class="flex h-6 w-6 items-center justify-center rounded-md bg-amber-400/15 text-amber-300">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5">
+                    <path d="M12 8v5M12 16.5v.5" stroke-linecap="round" />
+                    <circle cx="12" cy="12" r="9" />
+                  </svg>
+                </span>
+                <div>
+                  <p class="text-sm font-semibold text-slate-100">The manuals do not cover that</p>
+                  <p class="text-[11px] text-slate-500">No answer was written</p>
+                </div>
               </div>
+              <span class="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[10px] font-medium text-amber-200">
+                Refused, not guessed
+              </span>
             </div>
-            <div class="panel-pad">
-              <p class="mt-3 text-[13px] leading-relaxed text-slate-500">
-                Try a machine name, fault code or section title. Check any instructions against the plant manual before
-                acting.
+
+            <div class="panel-pad space-y-3">
+              <p class="border-l-2 border-slate-700 pl-3 text-[13px] italic text-slate-500">"{{ askedQuestion() }}"</p>
+              <p class="text-[13px] leading-relaxed text-slate-300">
+                Searched {{ documents().length || 'the' }} plant documents and found no passage that answers this.
+              </p>
+              @if (result.refusalReason) {
+                <p class="text-[12px] leading-relaxed text-slate-500">{{ result.refusalReason }}</p>
+              }
+              <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2.5">
+                <p class="text-[11px] uppercase tracking-wider text-slate-500">What to try</p>
+                <p class="mt-1 text-[12px] leading-relaxed text-slate-400">
+                  Name the machine (P-101, C-101, LOTO-001), a fault code, or the section title. If the machine really is
+                  not in the corpus, add its manual above or ask the plant's maintenance engineer.
+                </p>
+              </div>
+              <p class="text-[11px] leading-relaxed text-slate-500">
+                The API answers only from the retrieved passages. It has no fallback to general knowledge, so a question
+                outside the documentation ends here rather than in an invented torque value.
               </p>
             </div>
           </section>
@@ -124,6 +233,9 @@ import { RichTextComponent } from '../shared/rich-text.component';
                   </span>
                   <p class="text-sm font-semibold text-slate-100">Answer</p>
                 </div>
+                <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-300">
+                  Quoted from the manual
+                </span>
               </div>
 
               <div class="panel-pad">
@@ -142,13 +254,13 @@ import { RichTextComponent } from '../shared/rich-text.component';
               </div>
             </section>
 
-            <!-- Source + trace -->
+            <!-- Source -->
             <div class="space-y-4">
               <app-citation-panel [result]="top" />
 
               <section class="panel panel-pad">
                 <p class="text-[13px] leading-relaxed text-slate-400">
-                  Found by searching the manuals for this question.
+                  Found by searching the manuals for this question. The answer is the passage above, quoted unchanged.
                 </p>
               </section>
             </div>
@@ -189,13 +301,17 @@ import { RichTextComponent } from '../shared/rich-text.component';
         }
       }
 
-      @if (!loading() && !response() && !error()) {
+      @if (!loading() && !response() && !error() && !refusal()) {
         <div class="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
           <section class="panel panel-pad">
             <p class="eyebrow">Search the plant documentation</p>
             <p class="mt-4 text-[13px] leading-relaxed text-slate-400">
               Search by machine, fault code or procedure. Open a passage to read more, then check its page in the manual.
             </p>
+            <p class="mt-3 text-[13px] leading-relaxed text-slate-400">
+              Ask something the manuals do not cover and the answer is a refusal, not a guess.
+            </p>
+            <a routerLink="/diagnose" class="btn-secondary mt-4">Diagnose a fault instead</a>
           </section>
 
           <section class="panel panel-pad">
@@ -211,7 +327,7 @@ import { RichTextComponent } from '../shared/rich-text.component';
               </p>
             } @else {
               <ul class="mt-3 space-y-2.5">
-                @for (document of documents(); track document.id) {
+                @for (document of documents().slice(0, 8); track document.id) {
                   <li class="leading-tight">
                     <p class="text-[13px] font-medium text-slate-200">{{ document.title }}</p>
                     <p class="mt-0.5 text-[11px] text-slate-500">
@@ -220,9 +336,16 @@ import { RichTextComponent } from '../shared/rich-text.component';
                   </li>
                 }
               </ul>
+              @if (documents().length > 8) {
+                <p class="mt-3 text-[11px] text-slate-500">and {{ documents().length - 8 }} more in the corpus</p>
+              }
             }
           </section>
         </div>
+      }
+
+      @if (trace()) {
+        <app-run-drawer mode="search" [search]="trace()" [answerCost]="answerCost()" />
       }
     </div>
   `
@@ -230,16 +353,40 @@ import { RichTextComponent } from '../shared/rich-text.component';
 export class AskPage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
 
   readonly questions = DEMO_QUESTIONS;
+  readonly documentTypes: DocumentType[] = [
+    'EquipmentManual',
+    'MaintenanceGuide',
+    'TroubleshootingGuide',
+    'SafetyProcedure',
+    'SOP',
+    'MaintenanceReport'
+  ];
 
   readonly query = signal('');
   readonly askedQuestion = signal('');
   readonly loading = signal(false);
   readonly response = signal<SearchResponse | null>(null);
   readonly error = signal<string | null>(null);
+  readonly refusal = signal<BudgetRefusal | null>(null);
   readonly documents = signal<DocumentSummary[]>([]);
+  readonly trace = signal<SearchTrace | null>(null);
+  readonly answerCost = signal<number | null>(null);
   private readonly openChunks = signal<ReadonlySet<string>>(new Set());
+
+  // Add a manual
+  readonly file = signal<File | null>(null);
+  readonly uploadType = signal<DocumentType>('EquipmentManual');
+  readonly uploadSource = signal('');
+  readonly uploadSection = signal('');
+  readonly uploadVersion = signal('');
+  readonly uploading = signal(false);
+  readonly uploadError = signal<string | null>(null);
+  readonly uploaded = signal<string | null>(null);
+
+  readonly canAddManuals = computed(() => this.auth.role() === 'Manager');
 
   readonly topResult = computed<SearchResult | null>(() => {
     const result = this.response();
@@ -254,31 +401,38 @@ export class AskPage implements OnInit {
   ngOnInit(): void {
     const question = this.route.snapshot.queryParamMap.get('question') ?? '';
     this.query.set(question);
-    this.api.documents().subscribe({
-      next: (documents) => this.documents.set(documents),
-      error: () => this.documents.set([])
-    });
+    this.loadDocuments();
     if (question.trim()) {
       this.ask();
     }
   }
 
   valueOf(event: Event): string {
-    return (event.target as HTMLTextAreaElement).value;
+    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
+  setType(value: string): void {
+    this.uploadType.set(value as DocumentType);
   }
 
   documentTypeLabel(type: string): string {
+    return this.typeLabel(type as DocumentType);
+  }
+
+  typeLabel(type: DocumentType | string): string {
     switch (type) {
       case 'EquipmentManual':
         return 'Equipment manual';
-      case 'SOP':
-        return 'SOP';
-      case 'SafetyProcedure':
-        return 'Safety procedure';
-      case 'TroubleshootingGuide':
-        return 'Troubleshooting guide';
       case 'MaintenanceGuide':
         return 'Maintenance guide';
+      case 'TroubleshootingGuide':
+        return 'Troubleshooting guide';
+      case 'SafetyProcedure':
+        return 'Safety procedure';
+      case 'SOP':
+        return 'SOP';
+      case 'MaintenanceReport':
+        return 'Maintenance report';
       default:
         return type;
     }
@@ -308,16 +462,44 @@ export class AskPage implements OnInit {
 
     this.loading.set(true);
     this.error.set(null);
+    this.refusal.set(null);
     this.response.set(null);
+    this.trace.set(null);
+    this.answerCost.set(null);
     this.askedQuestion.set(question);
     this.openChunks.set(new Set());
+
+    // The allowance is charged for the answer; the difference before and after is what it cost.
+    let before: number | null = null;
+    this.api.myBudget().subscribe({
+      next: (summary) => (before = summary.consumed + summary.reserved),
+      error: () => (before = null)
+    });
+
     this.api.search(question, 8).subscribe({
       next: (result) => {
         this.response.set(result);
         this.loading.set(false);
+        this.trace.set({
+          query: question,
+          documents: this.documents().length,
+          passages: result.results.length,
+          refused: result.isRefusal,
+          top: result.results.slice(0, 3).map((item) => ({
+            title: item.citation.documentTitle,
+            section: item.citation.section,
+            page: item.citation.page
+          }))
+        });
+        this.measureCost(before);
       },
       error: (error: unknown) => {
         this.loading.set(false);
+        const blocked = readBudgetRefusal(error);
+        if (blocked) {
+          this.refusal.set(blocked);
+          return;
+        }
         this.error.set(describeError(error));
       }
     });
@@ -335,5 +517,65 @@ export class AskPage implements OnInit {
       next.add(chunkId);
     }
     this.openChunks.set(next);
+  }
+
+  pickFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.file.set(input.files && input.files.length > 0 ? input.files[0] : null);
+    this.uploadError.set(null);
+    this.uploaded.set(null);
+  }
+
+  upload(event: Event): void {
+    event.preventDefault();
+    const file = this.file();
+    if (!file || this.uploading()) {
+      this.uploadError.set('Choose a PDF or DOCX file first.');
+      return;
+    }
+
+    const body = new FormData();
+    body.append('file', file, file.name);
+    body.append('type', this.uploadType());
+    body.append('source', this.uploadSource() || 'Plant documentation library');
+    body.append('section', this.uploadSection());
+    body.append('version', this.uploadVersion());
+    body.append('format', file.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'DOCX');
+
+    this.uploading.set(true);
+    this.uploadError.set(null);
+    this.uploaded.set(null);
+    this.api.ingestDocument(body).subscribe({
+      next: (result) => {
+        this.uploading.set(false);
+        this.uploaded.set(`${file.name} is in the corpus (${result.id.slice(0, 8)}). Ask about it now.`);
+        this.file.set(null);
+        this.loadDocuments();
+      },
+      error: (error: unknown) => {
+        this.uploading.set(false);
+        this.uploadError.set(describeError(error));
+      }
+    });
+  }
+
+  private measureCost(before: number | null): void {
+    if (before === null) {
+      return;
+    }
+    this.api.myBudget().subscribe({
+      next: (summary) => {
+        const after = summary.consumed + summary.reserved;
+        this.answerCost.set(Math.max(0, after - before));
+      },
+      error: () => this.answerCost.set(null)
+    });
+  }
+
+  private loadDocuments(): void {
+    this.api.documents().subscribe({
+      next: (documents) => this.documents.set(documents),
+      error: () => this.documents.set([])
+    });
   }
 }
