@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, diagnoseGuard, roleGuard } from './core/auth.guard';
 
 const AI_ROLES = ['Technician', 'Engineer', 'Manager'] as const;
+const ACCOUNT_ROLES = ['Manager', 'Supervisor'] as const;
 
 export const routes: Routes = [
   {
@@ -24,6 +25,11 @@ export const routes: Routes = [
         path: 'ask',
         canActivate: [roleGuard([...AI_ROLES])],
         loadComponent: () => import('./pages/ask.page').then((module) => module.AskPage)
+      },
+      {
+        path: 'accounts',
+        canActivate: [roleGuard([...ACCOUNT_ROLES])],
+        loadComponent: () => import('./pages/accounts.page').then((module) => module.AccountsPage)
       },
       {
         path: 'work-orders/new',
