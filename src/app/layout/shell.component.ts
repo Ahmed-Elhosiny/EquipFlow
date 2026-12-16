@@ -219,6 +219,15 @@ export class ShellComponent {
       icon: 'M7 3h7l4 4v14H7V3Zm7 1.5V8h3.5M9.5 12h6M9.5 15.5h6M9.5 8.5h2'
     });
 
+    if (this.auth.role() === 'Manager' || this.auth.role() === 'Supervisor') {
+      items.push({
+        path: '/accounts',
+        label: 'Accounts',
+        hint: 'Create logins for the crew',
+        icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0M18.5 6.5v5M16 9h5'
+      });
+    }
+
     return items;
   });
 
@@ -228,6 +237,7 @@ export class ShellComponent {
     if (url.startsWith('/diagnose')) return 'Diagnose a fault';
     if (url.startsWith('/work-orders/new')) return 'New work order';
     if (url.startsWith('/work-orders/')) return 'Work order';
+    if (url.startsWith('/accounts')) return 'Accounts';
     if (url.startsWith('/work-orders')) return this.auth.isSupervisor() ? 'Pending approvals' : 'Work orders';
     return 'EquipFlow';
   });
@@ -236,6 +246,7 @@ export class ShellComponent {
     const url = this.url();
     if (url.startsWith('/ask')) return 'Answers quoted from the plant documentation';
     if (url.startsWith('/diagnose')) return 'Symptom in, drafted work order out';
+    if (url.startsWith('/accounts')) return 'Create logins and see who made them';
     if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
     return '';
   });
