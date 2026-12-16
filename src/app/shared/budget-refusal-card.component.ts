@@ -1,12 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { formatMoney } from '../core/format';
 import { BudgetRefusal } from '../core/models';
 
+/**
+ * The API's structured 402, shown as a result rather than a crash.
+ * The refusal is the cost governor working, so it reads as a wall the plant can see.
+ */
 @Component({
   selector: 'app-budget-refusal-card',
   standalone: true,
-  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="overflow-hidden rounded-2xl border border-rose-500/30 bg-rose-950/20">
@@ -23,8 +25,12 @@ import { BudgetRefusal } from '../core/models';
           </span>
           <div>
             <p class="text-sm font-semibold text-rose-100">Allowance used up</p>
+            <p class="text-[11px] text-rose-300/70">The run was stopped before it cost anything more</p>
           </div>
         </div>
+        <span class="rounded-full border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 font-mono text-[10px] text-rose-200">
+          HTTP 402 · {{ refusal().type }}
+        </span>
       </div>
 
       <div class="grid gap-4 px-5 py-4 sm:grid-cols-2">
@@ -43,44 +49,24 @@ import { BudgetRefusal } from '../core/models';
         <ul class="mt-2 space-y-1.5">
           <li class="flex items-start gap-2 text-sm text-rose-100/90">
             <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
-            Wait for the monthly reset
+            Wait for the allowance to renew on the first of the month.
           </li>
           <li class="flex items-start gap-2 text-sm text-rose-100/90">
             <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
-            <button type="button" class="text-left hover:text-rose-50" (click)="openAllowanceRequest()">
-              Ask your supervisor to raise the allowance
-            </button>
-          </li>
-          <li class="flex items-start gap-2 text-sm text-rose-100/90">
-            <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
-            Write the work order by hand on the Work orders screen
+            Write the work order by hand from the work orders screen.
           </li>
         </ul>
         <p class="mt-3 text-xs leading-relaxed text-rose-200/60">
-          This job could not start because this month's allowance for maintenance help is used up. It renews on the
-          first of the month.
+          Nothing was drafted and no work order was created. The plant's monthly allowance is a hard stop, not a
+          suggestion.
         </p>
-        <a
-          routerLink="/budget"
-          class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-100 transition hover:bg-rose-500/20"
-        >
-          View monthly allowance
-          <span aria-hidden="true">→</span>
-        </a>
       </div>
     </div>
   `
 })
 export class BudgetRefusalCardComponent {
-  private readonly router = inject(Router);
   readonly refusal = input.required<BudgetRefusal>();
 
   readonly remaining = computed(() => formatMoney(this.refusal().remaining_budget_usd));
   readonly estimated = computed(() => formatMoney(this.refusal().estimated_cost_usd));
-
-  async openAllowanceRequest(): Promise<void> {
-    if (await this.router.navigate(['/budget'], { fragment: 'allowance-request' })) {
-      document.getElementById('allowance-request')?.focus();
-    }
-  }
 }
