@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
+import { ApiService, describeError, readBudgetRefusal, readProblemDetail } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { DEMO_SYMPTOM } from '../core/config';
 import { actorLabel, formatDateTime, formatMoney, priorityStyle } from '../core/format';
@@ -135,7 +135,7 @@ interface PassageReference {
 
           <div class="grid gap-px bg-slate-800/60 md:grid-cols-3">
             @for (agent of agents; track agent.name) {
-              <div class="bg-slate-900/40 px-5 py-4">
+              <div class="bg-slate-900/40 px-5 py-4" [class.opacity-50]="agentState(agent.name) === 'skipped'">
                 <div class="flex items-center justify-between">
                   <span class="flex h-6 w-6 items-center justify-center rounded-md bg-slate-800 font-mono text-[11px] text-amber-200">
                     {{ $index + 1 }}
@@ -153,8 +153,11 @@ interface PassageReference {
                     @case ('stopped') {
                       <span class="text-[10px] uppercase tracking-wider text-rose-300">stopped</span>
                     }
+                    @case ('skipped') {
+                      <span class="text-[10px] uppercase tracking-wider text-slate-600">did not run</span>
+                    }
                     @case ('unknown') {
-                      <span class="text-[10px] uppercase tracking-wider text-slate-500">log missing</span>
+                      <span class="text-[10px] uppercase tracking-wider text-slate-600">run log unavailable</span>
                     }
                     @default {
                       <span class="h-1.5 w-1.5 rounded-full bg-slate-700"></span>
@@ -173,6 +176,13 @@ interface PassageReference {
               </div>
             }
           </div>
+
+          @if (skippedAgents().length > 0) {
+            <p class="border-t border-slate-800/80 bg-slate-950/40 px-5 py-2.5 text-[11.5px] leading-relaxed text-slate-500">
+              The diagnosis stopped after {{ lastRanAgent() || 'the first step' }}, so
+              {{ skippedAgents().join(' and ') }} did not run. Nothing failed there.
+            </p>
+          }
         </section>
       }
 
@@ -191,22 +201,31 @@ interface PassageReference {
                 </svg>
               </span>
               <div>
-                <p class="text-sm font-semibold text-rose-50">Diagnosis did not run</p>
-                <p class="text-[11px] text-rose-200/70">The model provider did not answer</p>
+                <p class="text-sm font-semibold text-rose-50">The model provider did not answer</p>
+                <p class="text-[11px] text-rose-200/70">Diagnosis did not run</p>
               </div>
             </div>
             <span class="rounded-full border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 font-mono text-[10px] text-rose-100">
-              HTTP 503 · no diagnosis
+              HTTP 503 · provider down
             </span>
           </div>
           <div class="px-5 py-4">
             <p class="text-[13px] leading-relaxed text-rose-50/90">
-              Nothing was analysed: no fault, no plan, no draft. This is not a refusal about the manuals and it is not a
-              missing answer, so there is nothing here to act on.
+              The diagnosis did not run. Nothing was analysed and no allowance was spent, so there is nothing here to
+              act on and nothing to pay for.
             </p>
+            @if (providerDetail(); as detail) {
+              <p class="mt-3 rounded-xl border border-rose-400/25 bg-rose-950/40 px-3 py-2 font-mono text-[11.5px] leading-relaxed text-rose-100/80">
+                {{ detail }}
+              </p>
+            } @else {
+              <p class="mt-2 text-[12px] leading-relaxed text-rose-200/70">
+                The request came back with no explanation attached.
+              </p>
+            }
             <p class="mt-2 text-[12px] leading-relaxed text-rose-200/70">
-              Check that Ollama or OpenAI is reachable from the API, then start the diagnosis again. No allowance was
-              spent on this attempt.
+              This is not the manuals refusing the question and it is not the allowance running out. If it keeps
+              happening, whoever runs the API can check that the model provider is reachable.
             </p>
             <button type="button" class="btn-secondary mt-3" (click)="providerDown.set(false)">Dismiss</button>
           </div>
@@ -302,9 +321,9 @@ interface PassageReference {
                             <button
                               type="button"
                               class="ml-1 rounded border border-slate-700/70 px-1.5 py-0.5 text-[10px] text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
-                              (click)="togglePassage(step)"
+                              (click)="togglePassage($index)"
                             >
-                              {{ isPassageOpen(step) ? 'Hide the passage' : 'Read the passage' }}
+                              {{ isPassageOpen($index) ? 'Hide the passage' : 'Read the passage' }}
                             </button>
                           } @else {
                             <a
@@ -316,7 +335,7 @@ interface PassageReference {
                             </a>
                           }
                         </div>
-                        @if (isPassageOpen(step) && reference.content) {
+                        @if (isPassageOpen($index) && reference.content) {
                           <blockquote class="mt-2 rounded-lg border-l-2 border-amber-400/40 bg-slate-950/50 px-3 py-2 text-[12px] leading-relaxed text-slate-400">
                             {{ reference.content }}
                           </blockquote>
@@ -654,6 +673,8 @@ export class DiagnosePage implements OnInit, OnDestroy {
   readonly passages = signal<Record<string, SearchResult>>({});
   readonly refusal = signal<BudgetRefusal | null>(null);
   readonly providerDown = signal(false);
+  /** The provider's own words from the 503 problem document, when it carried any. */
+  readonly providerDetail = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   private readonly openPassages = signal<ReadonlySet<string>>(new Set());
 
@@ -788,7 +809,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
     return status === 'Success' ? 'Completed' : status === 'PartialSuccess' ? 'Stopped early' : status;
   }
 
-  agentState(name: string): 'idle' | 'working' | 'done' | 'stopped' | 'unknown' {
+  agentState(name: string): 'idle' | 'working' | 'done' | 'stopped' | 'skipped' | 'unknown' {
     if (this.running()) {
       return 'working';
     }
@@ -802,10 +823,33 @@ export class DiagnosePage implements OnInit, OnDestroy {
       (event) => event.eventType === 'AgentStepCompleted' && event.agentName === name
     );
     if (!completed) {
-      return this.result() ? 'unknown' : 'idle';
+      // The run finished without reaching this agent: it did not run, it did not break.
+      return 'skipped';
     }
     return completed.success === false ? 'stopped' : 'done';
   }
+
+  /** The agents the run never reached, in pipeline order. */
+  readonly skippedAgents = computed(() => {
+    if (this.running() || !this.result()) {
+      return [];
+    }
+    const run = this.run();
+    if (!run) {
+      return [];
+    }
+    return this.agents.filter((agent) => this.agentState(agent.name) === 'skipped').map((agent) => agent.label);
+  });
+
+  /** The agent that ran last, for the "it stopped here" line. */
+  readonly lastRanAgent = computed(() => {
+    const run = this.run();
+    if (!run) {
+      return null;
+    }
+    const done = this.agents.filter((agent) => this.agentState(agent.name) === 'done' || this.agentState(agent.name) === 'stopped');
+    return done.length > 0 ? done[done.length - 1].label : null;
+  });
 
   agentDuration(name: string): string {
     const run = this.run();
@@ -823,6 +867,21 @@ export class DiagnosePage implements OnInit, OnDestroy {
   }
 
   referenceFor(step: DiagnosticStep): PassageReference | null {
+    // The server now resolves the passage itself. A present-but-null evidence means it resolved
+    // nothing, which is an honest empty result and must not be papered over by a client search.
+    if (step.evidence !== undefined) {
+      if (step.evidence === null) {
+        return null;
+      }
+      return {
+        title: step.evidence.documentTitle,
+        section: step.evidence.section,
+        page: step.evidence.page,
+        content: step.evidence.content
+      };
+    }
+
+    // Older API: no evidence field at all, so fall back to the chunk lookup.
     const chunkId = step.evidenceChunkId;
     if (!chunkId) {
       return null;
@@ -846,20 +905,17 @@ export class DiagnosePage implements OnInit, OnDestroy {
     return null;
   }
 
-  isPassageOpen(step: DiagnosticStep): boolean {
-    return !!step.evidenceChunkId && this.openPassages().has(step.evidenceChunkId);
+  isPassageOpen(index: number): boolean {
+    return this.openPassages().has(String(index));
   }
 
-  togglePassage(step: DiagnosticStep): void {
-    const chunkId = step.evidenceChunkId;
-    if (!chunkId) {
-      return;
-    }
+  togglePassage(index: number): void {
+    const key = String(index);
     const next = new Set(this.openPassages());
-    if (next.has(chunkId)) {
-      next.delete(chunkId);
+    if (next.has(key)) {
+      next.delete(key);
     } else {
-      next.add(chunkId);
+      next.add(key);
     }
     this.openPassages.set(next);
   }
@@ -879,6 +935,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
     this.passages.set({});
     this.refusal.set(null);
     this.providerDown.set(false);
+    this.providerDetail.set(null);
     this.error.set(null);
     this.workOrder.set(null);
     this.decisionComment.set('');
@@ -898,7 +955,11 @@ export class DiagnosePage implements OnInit, OnDestroy {
         this.finishRun();
         this.result.set(analysis);
         this.loadRun(runId);
-        if (analysis.diagnosticPlan?.steps.some((step) => !!step.evidenceChunkId)) {
+        // Only older API builds need the client-side lookup; with step evidence the plan is complete.
+        const needsLookup = analysis.diagnosticPlan?.steps.some(
+          (step) => step.evidence === undefined && !!step.evidenceChunkId
+        );
+        if (needsLookup) {
           this.loadPassages(symptom);
         }
       },
@@ -912,6 +973,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
         // 503 with no payload: the model provider is down and nothing was diagnosed.
         // That is not a refusal about the manuals, so it must not look like one.
         if (error instanceof HttpErrorResponse && error.status === 503) {
+          this.providerDetail.set(readProblemDetail(error));
           this.providerDown.set(true);
           return;
         }
