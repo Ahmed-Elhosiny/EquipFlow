@@ -192,53 +192,31 @@ export class ShellComponent {
 
   readonly initials = computed(() => (this.auth.username() || '?').slice(0, 2).toUpperCase());
 
+  /** The AI surfaces come first: diagnosis is the product, the rest supports it. */
   readonly navItems = computed<NavItem[]>(() => {
     const items: NavItem[] = [];
 
     if (this.auth.canUseAi()) {
       items.push({
-        path: '/ask',
-        label: 'Ask the manuals',
-        hint: 'Answers quoted from plant documentation',
-        icon: 'M10.5 4a6.5 6.5 0 1 0 4.06 11.58l4.23 4.23 1.41-1.41-4.23-4.23A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z'
+        path: '/diagnose',
+        label: 'Diagnose',
+        hint: 'Three agents draft the fix',
+        icon: 'M12 3v2.5M12 18.5V21M4.6 7.2l2.1 1.2M17.3 15.6l2.1 1.2M4.6 16.8l2.1-1.2M17.3 8.4l2.1-1.2M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z'
       });
 
       items.push({
-        path: '/chat',
-        label: 'Chat',
-        hint: 'Ask about the manuals',
-        icon: 'M4 5h16v11H8l-4 4V5Zm4 4h8M8 12h5'
+        path: '/ask',
+        label: 'Ask the manuals',
+        hint: 'Answers quoted from the manuals',
+        icon: 'M10.5 4a6.5 6.5 0 1 0 4.06 11.58l4.23 4.23 1.41-1.41-4.23-4.23A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z'
       });
     }
 
     items.push({
       path: '/work-orders',
       label: this.auth.isSupervisor() ? 'Approvals' : 'Work orders',
-      hint: this.auth.isSupervisor() ? 'Pending your decision' : 'Draft, submit, track',
+      hint: this.auth.isSupervisor() ? 'Pending your decision' : 'Submitted and approved work',
       icon: 'M7 3h7l4 4v14H7V3Zm7 1.5V8h3.5M9.5 12h6M9.5 15.5h6M9.5 8.5h2'
-    });
-
-    items.push({
-      path: '/machines',
-      label: 'Machines',
-      hint: 'Plant equipment',
-      icon: 'M3 7h18v13H3V7Zm3 0V4h4v3m4 0V4h4v3M7 11h2m3 0h2m3 0h1M7 15h2m3 0h2m3 0h1'
-    });
-
-    if (this.auth.canUseAi()) {
-      items.push({
-        path: '/diagnose',
-        label: 'Diagnose a fault',
-        hint: 'Guided fault diagnosis',
-        icon: 'M12 3v2.5M12 18.5V21M4.6 7.2l2.1 1.2M17.3 15.6l2.1 1.2M4.6 16.8l2.1-1.2M17.3 8.4l2.1-1.2M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z'
-      });
-    }
-
-    items.push({
-      path: '/budget',
-      label: 'Usage',
-      hint: 'Monthly allowance',
-      icon: 'M3.5 7.5h17v10h-17v-10Zm0 3.5h17M7 14.5h2.5'
     });
 
     return items;
@@ -247,24 +225,18 @@ export class ShellComponent {
   readonly pageTitle = computed(() => {
     const url = this.url();
     if (url.startsWith('/ask')) return 'Ask the manuals';
-    if (url.startsWith('/chat')) return 'Chat with the plant documentation';
     if (url.startsWith('/diagnose')) return 'Diagnose a fault';
-    if (url.startsWith('/machines')) return 'Machines';
     if (url.startsWith('/work-orders/new')) return 'New work order';
     if (url.startsWith('/work-orders/')) return 'Work order';
     if (url.startsWith('/work-orders')) return this.auth.isSupervisor() ? 'Pending approvals' : 'Work orders';
-    if (url.startsWith('/budget')) return 'Monthly allowance';
     return 'EquipFlow';
   });
 
   readonly pageHint = computed(() => {
     const url = this.url();
-    if (url.startsWith('/ask')) return 'Answers quoted from plant documentation';
-    if (url.startsWith('/chat')) return 'Ask about the manuals';
-    if (url.startsWith('/diagnose')) return 'Guided fault diagnosis';
-    if (url.startsWith('/machines')) return 'Plant equipment';
+    if (url.startsWith('/ask')) return 'Answers quoted from the plant documentation';
+    if (url.startsWith('/diagnose')) return 'Symptom in, drafted work order out';
     if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
-    if (url.startsWith('/budget')) return 'What is left for maintenance help this month.';
     return '';
   });
 
@@ -296,6 +268,6 @@ export class ShellComponent {
   }
 
   private landingFor(role: Role): string {
-    return role === 'Supervisor' ? '/work-orders' : '/ask';
+    return role === 'Supervisor' ? '/work-orders' : '/diagnose';
   }
 }
