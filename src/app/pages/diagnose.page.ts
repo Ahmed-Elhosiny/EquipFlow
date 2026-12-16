@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
+import { ApiService, describeError, readBudgetRefusal, readProblemDetail } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { DEMO_SYMPTOM } from '../core/config';
 import { actorLabel, formatDateTime, formatMoney, priorityStyle } from '../core/format';
@@ -201,22 +201,31 @@ interface PassageReference {
                 </svg>
               </span>
               <div>
-                <p class="text-sm font-semibold text-rose-50">Diagnosis did not run</p>
-                <p class="text-[11px] text-rose-200/70">The model provider did not answer</p>
+                <p class="text-sm font-semibold text-rose-50">The model provider did not answer</p>
+                <p class="text-[11px] text-rose-200/70">Diagnosis did not run</p>
               </div>
             </div>
             <span class="rounded-full border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 font-mono text-[10px] text-rose-100">
-              HTTP 503 · no diagnosis
+              HTTP 503 · provider down
             </span>
           </div>
           <div class="px-5 py-4">
             <p class="text-[13px] leading-relaxed text-rose-50/90">
-              Nothing was analysed: no fault, no plan, no draft. This is not a refusal about the manuals and it is not a
-              missing answer, so there is nothing here to act on.
+              The diagnosis did not run. Nothing was analysed and no allowance was spent, so there is nothing here to
+              act on and nothing to pay for.
             </p>
+            @if (providerDetail(); as detail) {
+              <p class="mt-3 rounded-xl border border-rose-400/25 bg-rose-950/40 px-3 py-2 font-mono text-[11.5px] leading-relaxed text-rose-100/80">
+                {{ detail }}
+              </p>
+            } @else {
+              <p class="mt-2 text-[12px] leading-relaxed text-rose-200/70">
+                The request came back with no explanation attached.
+              </p>
+            }
             <p class="mt-2 text-[12px] leading-relaxed text-rose-200/70">
-              Check that Ollama or OpenAI is reachable from the API, then start the diagnosis again. No allowance was
-              spent on this attempt.
+              This is not the manuals refusing the question and it is not the allowance running out. If it keeps
+              happening, whoever runs the API can check that the model provider is reachable.
             </p>
             <button type="button" class="btn-secondary mt-3" (click)="providerDown.set(false)">Dismiss</button>
           </div>
@@ -664,6 +673,8 @@ export class DiagnosePage implements OnInit, OnDestroy {
   readonly passages = signal<Record<string, SearchResult>>({});
   readonly refusal = signal<BudgetRefusal | null>(null);
   readonly providerDown = signal(false);
+  /** The provider's own words from the 503 problem document, when it carried any. */
+  readonly providerDetail = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   private readonly openPassages = signal<ReadonlySet<string>>(new Set());
 
@@ -924,6 +935,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
     this.passages.set({});
     this.refusal.set(null);
     this.providerDown.set(false);
+    this.providerDetail.set(null);
     this.error.set(null);
     this.workOrder.set(null);
     this.decisionComment.set('');
@@ -961,6 +973,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
         // 503 with no payload: the model provider is down and nothing was diagnosed.
         // That is not a refusal about the manuals, so it must not look like one.
         if (error instanceof HttpErrorResponse && error.status === 503) {
+          this.providerDetail.set(readProblemDetail(error));
           this.providerDown.set(true);
           return;
         }
