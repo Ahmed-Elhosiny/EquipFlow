@@ -3,8 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../core/auth.service';
-import { DEMO_ACCOUNTS } from '../core/config';
-import { Role } from '../core/models';
 
 interface NavItem {
   path: string;
@@ -66,30 +64,6 @@ interface NavItem {
         </nav>
 
         <div class="mt-auto space-y-3">
-          <div class="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-            <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Switch user</p>
-            <div class="mt-2 grid grid-cols-2 gap-1.5">
-              @for (account of accounts; track account.username) {
-                <button
-                  type="button"
-                  (click)="switchRole(account.username)"
-                  [disabled]="switching()"
-                  class="rounded-lg border px-2 py-1.5 text-[11px] font-medium transition disabled:opacity-40"
-                  [class]="
-                    account.role === auth.role()
-                      ? 'border-amber-400/60 bg-amber-400/10 text-amber-200'
-                      : 'border-slate-700/70 bg-slate-950/40 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-                  "
-                >
-                  {{ account.role }}
-                </button>
-              }
-            </div>
-            @if (switchError()) {
-              <p class="mt-2 text-[11px] leading-snug text-rose-300">{{ switchError() }}</p>
-            }
-          </div>
-
           <div class="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2.5">
             <span
               class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold uppercase text-slate-300"
@@ -157,10 +131,10 @@ interface NavItem {
           }
           <button
             type="button"
-            (click)="switchRole(nextRoleAccount().username)"
+            (click)="auth.signOut()"
             class="ml-auto whitespace-nowrap rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300"
           >
-            Switch to {{ nextRoleAccount().role }}
+            Sign out
           </button>
         </nav>
 
@@ -174,10 +148,6 @@ interface NavItem {
 export class ShellComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-
-  readonly accounts = DEMO_ACCOUNTS;
-  readonly switching = signal(false);
-  readonly switchError = signal<string | null>(null);
 
   private readonly url = signal(this.router.url);
 
@@ -250,35 +220,4 @@ export class ShellComponent {
     if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
     return '';
   });
-
-  nextRoleAccount() {
-    const current = this.auth.role();
-    const index = this.accounts.findIndex((account) => account.role === current);
-    return this.accounts[(index + 1) % this.accounts.length];
-  }
-
-  switchRole(username: string): void {
-    const account = this.accounts.find((item) => item.username === username);
-    if (!account || this.switching()) {
-      return;
-    }
-
-    this.switching.set(true);
-    this.switchError.set(null);
-
-    this.auth.switchRole(username).subscribe({
-      next: () => {
-        this.switching.set(false);
-        void this.router.navigateByUrl(this.landingFor(account.role));
-      },
-      error: () => {
-        this.switching.set(false);
-        this.switchError.set(`Could not switch to ${account.role}. Please try again.`);
-      }
-    });
-  }
-
-  private landingFor(role: Role): string {
-    return role === 'Supervisor' ? '/work-orders' : '/diagnose';
-  }
 }
