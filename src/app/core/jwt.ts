@@ -1,6 +1,7 @@
 import { Role } from './models';
 
 const ROLE_CLAIM_URI = 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role';
+const ROLE_CLAIM_URI_SHORT = 'http://schemas.microsoft.com/ws/2008/identity/claims/role';
 const ROLE_CLAIM_LEGACY = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/role';
 const NAME_ID_URI = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier';
 const NAME_URI = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name';
@@ -53,6 +54,7 @@ export function readRole(claims: TokenClaims | null): Role | null {
 
   const candidates = [
     claims[ROLE_CLAIM_URI],
+    claims[ROLE_CLAIM_URI_SHORT],
     claims['role'],
     claims['roles'],
     claims[ROLE_CLAIM_LEGACY]

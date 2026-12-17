@@ -69,15 +69,6 @@ export interface WorkOrder {
   approvalActions: ApprovalAction[];
 }
 
-export interface EquipmentMaintenance {
-  workOrderId: string;
-  title: string;
-  symptom: string;
-  status: WorkOrderStatus;
-  createdAtUtc: string;
-  decisionComment: string | null;
-}
-
 export interface CreateWorkOrderBody {
   title: string;
   symptom: string;
@@ -109,23 +100,6 @@ export interface BudgetSummary {
   reserved: number;
   available: number;
   recentRuns: RunHistory[];
-}
-
-export interface AllowanceRequest {
-  id: string;
-  requestedAmount: number;
-  reason: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
-  createdAt: string;
-  reviewedAt: string | null;
-}
-
-export interface AllowanceRequestSummary {
-  id: string;
-  userId: string;
-  requestedAmount: number;
-  reason: string;
-  createdAt: string;
 }
 
 /** Body of the HTTP 402 response (snake_case on the wire, by design in the API). */
@@ -206,50 +180,6 @@ export interface Equipment {
   line: string | null;
 }
 
-export interface ChatCitation {
-  documentTitle: string;
-  section: string | null;
-  page: number | null;
-}
-
-export interface ChatAnswer {
-  conversationId: string;
-  answer: string;
-  citations: ChatCitation[];
-  isRefusal?: boolean;
-  refusalReason?: string | null;
-}
-
-export interface ChatTurn {
-  role: 'user' | 'assistant';
-  content: string;
-  citations?: ChatCitation[];
-}
-
-export interface ConversationMessage {
-  id: string;
-  role: string;
-  content: string;
-  metadata: string | null;
-  createdAtUtc: string;
-}
-
-export interface ConversationDetail {
-  id: string;
-  title: string;
-  userId: string;
-  createdAtUtc: string;
-  updatedAtUtc: string;
-  messages: ConversationMessage[];
-}
-
-export interface ConversationSummary {
-  id: string;
-  title: string;
-  updatedAtUtc: string;
-  messageCount: number;
-}
-
 export interface DocumentSummary {
   id: string;
   title: string;
@@ -260,4 +190,17 @@ export interface DocumentSummary {
   version: string;
   format: string;
   createdAt: string;
+}
+
+/** Mirrors EquipFlow.Domain.Enums.DocumentType. */
+export type DocumentType =
+  | 'EquipmentManual'
+  | 'MaintenanceGuide'
+  | 'TroubleshootingGuide'
+  | 'SafetyProcedure'
+  | 'SOP'
+  | 'MaintenanceReport';
+
+export interface IngestDocumentResult {
+  id: string;
 }

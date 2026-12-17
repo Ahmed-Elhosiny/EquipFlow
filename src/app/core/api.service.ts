@@ -4,18 +4,13 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from './config';
 import {
   AddSafetyPrerequisiteBody,
-  AllowanceRequest,
-  AllowanceRequestSummary,
   AgentRun,
   AnalyzeResponse,
   BudgetSummary,
-  ChatAnswer,
-  ConversationDetail,
-  ConversationSummary,
   CreateWorkOrderBody,
   DocumentSummary,
-  EquipmentMaintenance,
   Equipment,
+  IngestDocumentResult,
   SearchResponse,
   WorkOrder
 } from './models';
@@ -35,16 +30,13 @@ export class ApiService {
     return this.http.get<DocumentSummary[]>(`${this.base}/api/documents`);
   }
 
+  /** Uploads one manual. Multipart form; the API accepts .pdf and .docx (manager only). */
+  ingestDocument(body: FormData): Observable<IngestDocumentResult> {
+    return this.http.post<IngestDocumentResult>(`${this.base}/api/documents`, body);
+  }
+
   equipment(): Observable<Equipment[]> {
     return this.http.get<Equipment[]>(`${this.base}/api/equipment`);
-  }
-
-  equipmentDetail(id: string): Observable<Equipment> {
-    return this.http.get<Equipment>(`${this.base}/api/equipment/${id}`);
-  }
-
-  equipmentMaintenance(id: string): Observable<EquipmentMaintenance[]> {
-    return this.http.get<EquipmentMaintenance[]>(`${this.base}/api/equipment/${id}/maintenance`);
   }
 
   // --- Work orders --------------------------------------------------------
@@ -55,14 +47,6 @@ export class ApiService {
 
   pendingApprovals(): Observable<WorkOrder[]> {
     return this.http.get<WorkOrder[]>(`${this.base}/api/workorders/pending-approvals`);
-  }
-
-  pendingAllowanceRequests(): Observable<AllowanceRequestSummary[]> {
-    return this.http.get<AllowanceRequestSummary[]>(`${this.base}/api/budgets/increase-requests/pending`);
-  }
-
-  reviewAllowanceRequest(id: string, isApproved: boolean): Observable<void> {
-    return this.http.post<void>(`${this.base}/api/budgets/increase-requests/${id}/review`, { isApproved });
   }
 
   workOrder(id: string): Observable<WorkOrder> {
@@ -125,31 +109,6 @@ export class ApiService {
     return this.http.get<BudgetSummary>(`${this.base}/api/budget/me`);
   }
 
-  requestAllowance(amount: number, reason: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/api/budgets/me/increase-request`, { amount, reason });
-  }
-
-  myAllowanceRequests(): Observable<AllowanceRequest[]> {
-    return this.http.get<AllowanceRequest[]>(`${this.base}/api/budgets/me/increase-requests`);
-  }
-
-  // --- Chat ---------------------------------------------------------------
-
-  askManualQuestion(question: string, conversationId?: string): Observable<ChatAnswer> {
-    return this.http.post<ChatAnswer>(`${this.base}/api/chat/ask`, {
-      question,
-      conversationId: conversationId ?? null
-    });
-  }
-
-  getConversation(id: string): Observable<ConversationDetail> {
-    return this.http.get<ConversationDetail>(`${this.base}/api/conversations/${id}`);
-  }
-
-  listConversations(): Observable<ConversationSummary[]> {
-    return this.http.get<ConversationSummary[]>(`${this.base}/api/conversations`);
-  }
-
   // --- Agentic workflow ---------------------------------------------------
 
   /**
@@ -202,6 +161,14 @@ export function describeError(error: unknown): string {
 
   if (error.status === 409) {
     return 'This work order has changed. Refresh and try again.';
+  }
+
+  if (error.status === 413) {
+    return 'That file is too large for the API to accept.';
+  }
+
+  if (error.status === 422) {
+    return 'The document could not be read. Check that it is a text-based PDF or DOCX and try again.';
   }
 
   if (error.status === 429) {

@@ -1,18 +1,18 @@
 # EquipFlow UI
 
-EquipFlow is a maintenance copilot for a factory floor. A technician asks a question about a machine and gets the answer quoted from the plant documentation with the document, section and page it came from; when a fault needs work, three agents draft a work order that a supervisor must approve before anyone touches the equipment.
+EquipFlow is a maintenance copilot for a factory floor. A technician describes what a machine is doing, three agents search the plant documentation, plan the checks and the safety steps, and draft a work order that a supervisor must approve before anyone touches the equipment. The same documentation can be asked a direct question and answers with the manual wording and the page it came from.
 
 This repository is the Angular front end; the API it talks to lives at https://github.com/Ahmed-Elhosiny/iti-equipflow-d5t3.
 
 ## Screens
 
-<img src="screenshots/01-login.png" alt="EquipFlow login screen" width="100%">
+<img src="screenshots/04-diagnose-plan.png" alt="Diagnose screen with the three agents, cited diagnostic steps, safety steps and the draft work order" width="100%">
 
-Shows the sign-in page and the four seeded demo roles.
+Diagnosis is the front page. The three agents show their tools and their real durations from the run log, every diagnostic step carries the manual passage behind it, the mandatory safety steps are marked, and the draft work order sits underneath with the actions that move it forward.
 
-<img src="screenshots/03-ask-answer.png" alt="Ask and cite answer with document citation" width="100%">
+<img src="screenshots/07-supervisor-decision.png" alt="Supervisor decision on the same screen" width="100%">
 
-Shows a documentation-grounded answer with its source document, section and page.
+Approving is a supervisor action and the API refuses it for any other role, so the work order is handed over with one click and decided on the same screen, with the safety steps and the audit line in front of the approver.
 
 <details>
 <summary>More screens</summary>
@@ -23,36 +23,39 @@ Shows a documentation-grounded answer with its source document, section and page
   </thead>
   <tbody>
     <tr>
-      <td><img src="screenshots/06-work-order-approval.png" alt="Work order approval screen" width="100%"><br>Shows a submitted work order awaiting a supervisor's decision.</td>
+      <td><img src="screenshots/09-diagnose-drawer.png" alt="How this was made and what it cost" width="100%"><br>The run record and the allowance, folded into one drawer: each agent and its tools, the run id, model calls, tokens, outcome, and what the run cost.</td>
     </tr>
     <tr>
-      <td><img src="screenshots/09-diagnose-result.png" alt="Diagnosis result screen" width="100%"><br>Shows the three-agent diagnosis, evidence and drafted work order.</td>
+      <td><img src="screenshots/11-ask-refusal.png" alt="A refusal shown as a result" width="100%"><br>Ask something the manuals do not cover and the answer is a refusal with the reason, not an invented torque value.</td>
     </tr>
     <tr>
-      <td><img src="screenshots/07-budget.png" alt="Budget screen" width="100%"><br>Shows budget consumed, reserved and available for agent runs.</td>
-    </tr>
-    <tr>
-      <td><img src="screenshots/10-budget-402.png" alt="Structured HTTP 402 refusal" width="100%"><br>Shows the structured refusal when a run exceeds the remaining budget.</td>
+      <td><img src="screenshots/12-ask-answer.png" alt="A quoted answer with its document, section and page" width="100%"><br>A documentation-grounded answer, quoted word for word, with its source document, section and page.</td>
     </tr>
   </tbody>
 </table>
 </details>
 
-## Architecture
+## Routes
 
-The Angular front end separates API, authentication and shared rendering logic from the shell and user-facing pages. It calls the API in the linked repository for retrieval, diagnosis, work orders and budget data.
+| Route | Who | What it is |
+| --- | --- | --- |
+| `/diagnose` | Technician, Engineer, Manager; Supervisor with `?workOrder=<id>` | The front page: symptom in, cited plan and safety steps, draft work order out, and the supervisor decision when handed over. |
+| `/ask` | Technician, Engineer, Manager | Ask the manuals. Quoted answer with its page, or a refusal. Managers can add a manual. |
+| `/work-orders` | Everyone | The work order queue. Supervisors see what is waiting for their decision. |
+| `/work-orders/:id` | Everyone | The full record: safety steps, approval history, dispatch. |
+| `/login` | — | Sign in as one of the four seeded roles. |
+
+## Architecture
 
 ```text
 src/app/
   core/       API client, authentication, configuration, models and utilities
-  shared/     Reusable UI such as citations, rich text and budget refusal
+  shared/     Citations, rich text, the budget refusal card and the run/cost drawer
   layout/     Application shell and navigation
-  pages/      Login, ask, chat, work orders, diagnose and budget
+  pages/      Login, diagnose, ask, work orders
 ```
 
-## Stack
-
-Angular 20 standalone components with signals, Tailwind CSS and TypeScript. There is no state management library.
+Angular 20 standalone components with signals and Tailwind CSS. There is no state management library.
 
 ## Run
 
@@ -75,27 +78,37 @@ All four seeded users use the password `password`:
 
 | Username | Role | What the role can do in the API |
 | --- | --- | --- |
-| `technician` | Technician | Search manuals, run analysis, create work orders and submit them for approval. |
-| `engineer` | Engineer | Same AI and work-order access as a technician, for deeper diagnostic work. |
-| `manager` | Manager | Use AI and create work orders, with fleet-wide work-order visibility; cannot approve or dispatch. |
-| `supervisor` | Supervisor | Review pending work orders, approve, reject, edit-and-approve, and dispatch; has no AI access. |
+| `technician` | Technician | Search manuals, run the three-agent analysis, create work orders and submit them for approval. |
+| `engineer` | Engineer | The same AI and work-order access as a technician, for deeper diagnostic work. |
+| `manager` | Manager | Use AI and create work orders, with fleet-wide work-order visibility, and add manuals to the corpus. Cannot approve or dispatch. |
+| `supervisor` | Supervisor | Review pending work orders, approve, reject, edit-and-approve and dispatch. No AI access, by design. |
 
 ## Demo path
 
-1. Sign in as `technician`, ask the suggested machine question, and inspect its document, section and page citation.
-2. Open **Diagnose** and run the three-agent analysis to see its evidence, diagnostic plan and draft work order.
-3. Create the work order, complete any safety prerequisites, and submit it for approval.
-4. Switch to `supervisor`, review the submitted work order, approve it, then dispatch it.
-5. Open **Budget** to view spend and reservations; run analysis with insufficient remaining budget to show the structured 402 refusal.
+1. Sign in as `technician`. You land on **Diagnose**.
+2. Type `pump vibrating and losing pressure on line 1`, or press **Use the example symptom**, then **Start diagnosis**.
+3. Watch the three agents: symptom matcher, diagnostic and safety planner, work order writer.
+4. Read the plan. Each step shows its manual, section and page, and **Read the passage** opens the wording the step came from. The safety steps are listed with the mandatory ones marked.
+5. **Create the draft work order**. The safety steps become tickable and the mandatory ones block the submission.
+6. Tick the mandatory steps, then **Send for supervisor approval**.
+7. **Switch to the supervisor and decide**: the same screen opens as the supervisor with the work order, its safety record and **Approve**, **Edit and approve** and **Return for changes**.
+8. Open **How this was made and what it cost** at the bottom of the screen for the run record and the allowance.
+9. Go to **Ask the manuals**, ask a covered question, then ask `What is the casing bolt torque on the K-501 compressor?` There is no K-501 in this plant, so the answer is a refusal.
+10. Sign in as `manager` to add a manual: **Ask the manuals**, then **Add a manual**.
 
 ## The AI parts
 
-Manual search uses hybrid retrieval with reciprocal rank fusion to combine ranked results. The answer is quoted from retrieved plant documentation, and each result carries its document, section and page citation.
+Manual search uses hybrid retrieval with reciprocal rank fusion to combine ranked results. The answer is quoted from the retrieved plant documentation, and each result carries its document, section and page citation.
 
 The three-agent workflow searches manuals and fault history, gathers equipment specifications and generates a safety checklist, then drafts and validates a work order. Its tools are `SearchManuals`, `QueryFaultHistory`, `GetEquipmentSpecs`, `GenerateSafetyChecklist`, `DraftWorkOrder` and `ValidateBudget`.
 
-The cost governor estimates and reserves budget for agent work, then reconciles the cost. When the remaining budget is insufficient, the API returns a structured HTTP 402 refusal with the remaining budget, estimated cost and available options.
+The cost governor estimates and reserves budget for agent work, then reconciles the cost. When the remaining budget is insufficient, the API returns a structured HTTP 402 refusal with the remaining budget, estimated cost and available options; the UI shows it as a wall with the numbers, not as a crash.
 
 ## What is honest about this build
 
-The corpus is synthetic. The screenshots were captured from a run against a mock API, not the live backend. There are no tests. The chat screen can reopen saved conversations and their sources. The supervisor has no AI access by design. The analyze call cannot report live progress.
+- The corpus is synthetic. The screenshots in `screenshots/` were captured against a mock API, not the live backend.
+- There are no tests.
+- The analyze call is one blocking request: the API writes the run events when the whole workflow finishes, so the UI can show the three agents working with an elapsed timer, and their real per-agent timings only once the run log lands. It does not stream per-agent progress.
+- Approving is supervisor-only in the API, and the analysis is closed to the supervisor. The UI keeps both rules and hands the work order over in one click rather than faking a single-account approval.
+- A supervisor reviewing a work order cannot see its run record, because the work order does not store the run id.
+- The supervisor has no AI access by design.
