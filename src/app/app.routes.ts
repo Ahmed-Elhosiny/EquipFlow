@@ -37,6 +37,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/work-order-create.page').then((module) => module.WorkOrderCreatePage)
       },
       {
+        path: 'machines/:id',
+        loadComponent: () =>
+          import('./pages/machine-detail.page').then((module) => module.MachineDetailPage)
+      },
+      {
         path: 'work-orders',
         loadComponent: () => import('./pages/work-orders.page').then((module) => module.WorkOrdersPage)
       },
