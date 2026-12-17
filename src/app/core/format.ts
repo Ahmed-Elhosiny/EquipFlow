@@ -1,9 +1,4 @@
 import { ApprovalActionType, WorkOrderStatus } from './models';
-import { DEMO_ACCOUNTS } from './config';
-
-const SEEDED_ACTORS: Record<string, string> = Object.fromEntries(
-  DEMO_ACCOUNTS.map((account) => [account.userId.toLowerCase(), account.role])
-);
 
 export function shortId(id: string | null | undefined, length = 8): string {
   if (!id) {
@@ -18,20 +13,11 @@ export function actorLabel(userId: string | null | undefined, currentUserId?: st
     return '—';
   }
 
-  const seeded = SEEDED_ACTORS[userId.toLowerCase()];
-  if (seeded) {
-    return seeded;
-  }
-
   if (currentUserId && currentUserId.toLowerCase() === userId.toLowerCase()) {
     return 'you';
   }
 
   return 'Plant team member';
-}
-
-export function allowanceRequesterName(userId: string): string {
-  return DEMO_ACCOUNTS.find((account) => account.userId.toLowerCase() === userId.toLowerCase())?.role ?? 'Another user';
 }
 
 export function formatDateTime(iso: string | null | undefined): string {

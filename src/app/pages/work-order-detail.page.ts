@@ -481,7 +481,7 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     if (order.status === 'PendingApproval' && !this.auth.isSupervisor()) {
-      return 'Waiting on a supervisor. Use Switch user to review or send it to the floor.';
+      return 'Waiting on a supervisor. A supervisor signs in to review it or send it to the floor.';
     }
 
     if (order.status === 'Approved' && !this.auth.isSupervisor()) {

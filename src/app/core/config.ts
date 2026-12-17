@@ -1,49 +1,9 @@
-import { Role } from './models';
-
 /**
  * Base URL of the EquipFlow API.
  * `dotnet run` on the WebApi project listens here in Development.
  * The API's CORS policy already allows http://localhost:4200.
  */
 export const API_BASE_URL = 'http://localhost:5036';
-
-/** Every seeded demo account uses this password (see DatabaseSeeder.SeedUsersAsync). */
-export const DEMO_PASSWORD = 'password';
-
-export interface DemoAccount {
-  userId: string;
-  username: string;
-  role: Role;
-  blurb: string;
-}
-
-/** The four seeded users, in the order the demo walks through them. */
-export const DEMO_ACCOUNTS: DemoAccount[] = [
-  {
-    userId: '00000000-0000-0000-0000-000000000001',
-    username: 'technician',
-    role: 'Technician',
-    blurb: 'Diagnoses the fault and raises the work order'
-  },
-  {
-    userId: '00000000-0000-0000-0000-000000000002',
-    username: 'engineer',
-    role: 'Engineer',
-    blurb: 'Investigates faults and plans maintenance checks'
-  },
-  {
-    userId: '00000000-0000-0000-0000-000000000003',
-    username: 'manager',
-    role: 'Manager',
-    blurb: 'Reviews plant work and adds manuals to the corpus'
-  },
-  {
-    userId: '00000000-0000-0000-0000-000000000004',
-    username: 'supervisor',
-    role: 'Supervisor',
-    blurb: 'Approves the work before anyone touches the machine'
-  }
-];
 
 /**
  * Ready-made questions for the demo. The first three are answered from the seeded corpus.
