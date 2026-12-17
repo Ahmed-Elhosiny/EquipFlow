@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
 
 @Component({
   selector: 'app-login-page',
@@ -87,31 +86,8 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
 
           <h2 class="text-xl font-semibold tracking-tight text-slate-50">Sign in</h2>
           <p class="mt-1 text-sm text-slate-400">
-            Choose your role to continue. Each role has a part in keeping maintenance work safe and organized.
+            Use the account your supervisor gave you.
           </p>
-
-          <div class="mt-5 grid grid-cols-2 gap-2">
-            @for (account of accounts; track account.username) {
-              <button
-                type="button"
-                (click)="select(account)"
-                class="rounded-xl border px-3 py-2.5 text-left transition"
-                [class]="
-                  selected().username === account.username
-                    ? 'border-amber-400/70 bg-amber-400/10 shadow-sm shadow-amber-500/10'
-                    : 'border-slate-800 bg-slate-900/40 hover:border-slate-600'
-                "
-              >
-                <span class="flex items-center justify-between">
-                  <span class="text-[13px] font-medium text-slate-100">{{ account.role }}</span>
-                  @if (selected().username === account.username) {
-                    <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
-                  }
-                </span>
-                <span class="mt-0.5 block text-[11px] leading-snug text-slate-500">{{ account.blurb }}</span>
-              </button>
-            }
-          </div>
 
           <form class="mt-6 space-y-4" (submit)="submit($event)">
             <div>
@@ -119,10 +95,11 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
               <input
                 id="username"
                 class="input font-mono"
-                [value]="username()"
-                (input)="username.set(valueOf($event))"
+                type="text"
                 autocomplete="username"
                 spellcheck="false"
+                [value]="username()"
+                (input)="username.set(valueOf($event))"
               />
             </div>
             <div>
@@ -131,11 +108,10 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
                 id="password"
                 type="password"
                 class="input font-mono"
+                autocomplete="current-password"
                 [value]="password()"
                 (input)="password.set(valueOf($event))"
-                autocomplete="current-password"
               />
-              <p class="mt-1.5 text-[11px] text-slate-500">Demo password: <span class="font-mono text-slate-400">password</span></p>
             </div>
 
             @if (error()) {
@@ -144,19 +120,16 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD, DemoAccount } from '../core/config';
               </p>
             }
 
-            <button type="submit" class="btn-primary w-full" [disabled]="loading()">
+            <button type="submit" class="btn-primary w-full" [disabled]="loading() || username().trim().length === 0 || password().length === 0">
               @if (loading()) {
                 <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"></span>
                 Signing in…
               } @else {
-                Sign in as {{ selected().role }}
+                Sign in
               }
             </button>
           </form>
 
-          <p class="mt-6 text-[11px] leading-relaxed text-slate-600">
-            Demo accounts are for demonstration. Choose a role to explore maintenance tasks.
-          </p>
         </div>
       </section>
     </div>
@@ -166,25 +139,15 @@ export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  readonly accounts = DEMO_ACCOUNTS;
-  readonly selected = signal<DemoAccount>(DEMO_ACCOUNTS[0]);
-  readonly username = signal(DEMO_ACCOUNTS[0].username);
-  readonly password = signal(DEMO_PASSWORD);
+  readonly username = signal('');
+  readonly password = signal('');
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-
-  readonly canSubmit = computed(() => this.username().trim().length > 0 && this.password().length > 0);
 
   constructor() {
     if (this.auth.isAuthenticated()) {
       void this.router.navigateByUrl(this.auth.landingRoute());
     }
-  }
-
-  select(account: DemoAccount): void {
-    this.selected.set(account);
-    this.username.set(account.username);
-    this.error.set(null);
   }
 
   valueOf(event: Event): string {
@@ -193,7 +156,7 @@ export class LoginPage {
 
   submit(event: Event): void {
     event.preventDefault();
-    if (this.loading() || !this.canSubmit()) {
+    if (this.loading() || this.username().trim().length === 0 || this.password().length === 0) {
       return;
     }
 
