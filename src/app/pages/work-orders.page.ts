@@ -94,7 +94,7 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
           </p>
           <p class="mt-1 max-w-sm text-[13px] leading-relaxed text-slate-500">
             @if (auth.isSupervisor()) {
-              Submitted work orders appear here. Use Switch user to view the technician's work and create one.
+              Submitted work orders appear here. A technician or engineer raises them from a diagnosis.
             } @else {
               Create a work order to record a repair or inspection, or start a diagnosis to draft one.
             }
