@@ -10,6 +10,7 @@ import {
   CreateWorkOrderBody,
   DocumentSummary,
   Equipment,
+  EquipmentMaintenance,
   IngestDocumentResult,
   CreatedUser,
   CreateUserBody,
@@ -39,6 +40,14 @@ export class ApiService {
 
   equipment(): Observable<Equipment[]> {
     return this.http.get<Equipment[]>(`${this.base}/api/equipment`);
+  }
+
+  equipmentDetail(id: string): Observable<Equipment> {
+    return this.http.get<Equipment>(`${this.base}/api/equipment/${id}`);
+  }
+
+  equipmentMaintenance(id: string): Observable<EquipmentMaintenance[]> {
+    return this.http.get<EquipmentMaintenance[]>(`${this.base}/api/equipment/${id}/maintenance`);
   }
 
   // --- Work orders --------------------------------------------------------
