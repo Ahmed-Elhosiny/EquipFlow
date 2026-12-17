@@ -69,6 +69,15 @@ export interface WorkOrder {
   approvalActions: ApprovalAction[];
 }
 
+export interface EquipmentMaintenance {
+  workOrderId: string;
+  title: string;
+  symptom: string;
+  status: WorkOrderStatus;
+  createdAtUtc: string;
+  decisionComment: string | null;
+}
+
 export interface CreateWorkOrderBody {
   title: string;
   symptom: string;
