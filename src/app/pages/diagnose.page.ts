@@ -516,17 +516,12 @@ interface PassageReference {
               <app-status-badge [status]="wo.status" />
             </div>
             <div class="flex flex-wrap items-center gap-3 px-5 py-4">
-              <button type="button" class="btn-primary" [disabled]="handingOff()" (click)="handToSupervisor(wo.id)">
-                @if (handingOff()) {
-                  <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"></span>
-                  Switching user
-                } @else {
-                  Switch to the supervisor and decide
-                }
+              <button type="button" class="btn-primary" (click)="auth.signOut()">
+                Sign out for the supervisor
               </button>
               <p class="max-w-md text-[11px] leading-relaxed text-slate-500">
-                Signs in as the seeded supervisor and reopens this decision. The API refuses approval from any other
-                role, and refuses analysis for the supervisor.
+                The order is waiting in Approvals. Signing out returns to the login screen so a supervisor can sign in
+                with their own account; the API refuses approval from any other role.
               </p>
             </div>
           </section>
@@ -681,7 +676,6 @@ export class DiagnosePage implements OnInit, OnDestroy {
   readonly workOrder = signal<WorkOrder | null>(null);
   readonly creating = signal(false);
   readonly submitting = signal(false);
-  readonly handingOff = signal(false);
   readonly deciding = signal(false);
   readonly decisionError = signal<string | null>(null);
   readonly decisionComment = signal('');
@@ -1041,25 +1035,6 @@ export class DiagnosePage implements OnInit, OnDestroy {
       error: (error: unknown) => {
         this.submitting.set(false);
         this.error.set(describeError(error));
-      }
-    });
-  }
-
-  handToSupervisor(workOrderId: string): void {
-    if (this.handingOff()) {
-      return;
-    }
-
-    this.handingOff.set(true);
-    this.auth.switchRole('supervisor').subscribe({
-      next: () => {
-        this.handingOff.set(false);
-        // A full load, so the supervisor gets a clean page instead of the previous user's analysis.
-        window.location.assign(`/diagnose?workOrder=${workOrderId}`);
-      },
-      error: () => {
-        this.handingOff.set(false);
-        this.error.set('Could not switch to the supervisor account. Use Switch user instead.');
       }
     });
   }
