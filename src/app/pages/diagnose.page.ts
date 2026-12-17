@@ -743,6 +743,12 @@ export class DiagnosePage implements OnInit, OnDestroy {
       error: () => this.equipment.set([])
     });
 
+    // A machine page hands the machine over in the query string, so the dropdown arrives preselected.
+    const machine = this.route.snapshot.queryParamMap.get('machine');
+    if (machine && machine.trim().length > 0) {
+      this.equipmentHint.set(machine.trim());
+    }
+
     const workOrderId = this.route.snapshot.queryParamMap.get('workOrder');
     if (workOrderId) {
       this.loadWorkOrder(workOrderId);
