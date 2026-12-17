@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { actorLabel, formatDateTime, formatRelative } from '../core/format';
-import { SafetyPrerequisite, WorkOrder } from '../core/models';
+import { Equipment, SafetyPrerequisite, WorkOrder } from '../core/models';
 import { AuditTimelineComponent } from '../shared/audit-timeline.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
 
@@ -333,7 +333,17 @@ interface Step {
               <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                 <div class="kv">
                   <dt class="kv-key">Equipment</dt>
-                  <dd class="kv-value font-mono">{{ wo.equipmentName }}</dd>
+                  <dd class="kv-value font-mono">
+                    @if (equipmentLink(); as machineId) {
+                      <a
+                        [routerLink]="['/machines', machineId]"
+                        class="underline decoration-slate-600 underline-offset-2 transition hover:text-amber-200"
+                        >{{ wo.equipmentName }}</a
+                      >
+                    } @else {
+                      {{ wo.equipmentName }}
+                    }
+                  </dd>
                 </div>
                 <div class="kv">
                   <dt class="kv-key">Asset number</dt>
@@ -387,6 +397,12 @@ export class WorkOrderDetailPage implements OnInit {
   private readonly router = inject(Router);
 
   readonly order = signal<WorkOrder | null>(null);
+  /** Machine name (lower-cased) to id, so the work order can link to its machine page. */
+  readonly equipmentIds = signal<Record<string, string>>({});
+  readonly equipmentLink = computed(() => {
+    const name = this.order()?.equipmentName?.trim().toLowerCase();
+    return name ? (this.equipmentIds()[name] ?? null) : null;
+  });
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
@@ -512,6 +528,18 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     this.load();
+
+    // The work order carries the machine name, not its id, so resolve the id for the machine link.
+    this.api.equipment().subscribe({
+      next: (items: Equipment[]) => {
+        const byName: Record<string, string> = {};
+        for (const item of items) {
+          byName[item.name.trim().toLowerCase()] = item.id;
+        }
+        this.equipmentIds.set(byName);
+      },
+      error: () => this.equipmentIds.set({})
+    });
   }
 
   load(): void {
