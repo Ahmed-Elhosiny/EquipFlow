@@ -337,7 +337,7 @@ interface Step {
                     @if (equipmentLink(); as machineId) {
                       <a
                         [routerLink]="['/machines', machineId]"
-                        class="underline decoration-slate-600 underline-offset-2 transition hover:text-amber-200"
+                        class="text-amber-300 underline decoration-amber-400/50 underline-offset-2 transition hover:text-amber-200 hover:decoration-amber-300"
                         >{{ wo.equipmentName }}</a
                       >
                     } @else {
