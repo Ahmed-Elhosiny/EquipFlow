@@ -74,7 +74,7 @@ Angular 20 standalone components with signals and Tailwind CSS. There is no stat
 
    Open `http://localhost:4200`.
 
-All four seeded users use the password `password`:
+Every seeded user signs in with their own account, and all four use the password `password`:
 
 | Username | Role | What the role can do in the API |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ All four seeded users use the password `password`:
 4. Read the plan. Each step shows its manual, section and page, and **Read the passage** opens the wording the step came from. The safety steps are listed with the mandatory ones marked.
 5. **Create the draft work order**. The safety steps become tickable and the mandatory ones block the submission.
 6. Tick the mandatory steps, then **Send for supervisor approval**.
-7. **Switch to the supervisor and decide**: the same screen opens as the supervisor with the work order, its safety record and **Approve**, **Edit and approve** and **Return for changes**.
+7. **Sign out for the supervisor**, then sign in as `supervisor`. The order is in **Approvals**, with its safety record and **Approve**, **Edit and approve** and **Return for changes**. Each person signs in with their own account; there is no role switcher.
 8. Open **How this was made and what it cost** at the bottom of the screen for the run record and the allowance.
 9. Go to **Ask the manuals**, ask a covered question, then ask `What is the casing bolt torque on the K-501 compressor?` There is no K-501 in this plant, so the answer is a refusal.
 10. Sign in as `manager` to add a manual: **Ask the manuals**, then **Add a manual**.
