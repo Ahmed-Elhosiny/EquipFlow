@@ -208,6 +208,7 @@ export class ShellComponent {
     if (url.startsWith('/work-orders/new')) return 'New work order';
     if (url.startsWith('/work-orders/')) return 'Work order';
     if (url.startsWith('/accounts')) return 'Accounts';
+    if (url.startsWith('/machines')) return 'Machine';
     if (url.startsWith('/work-orders')) return this.auth.isSupervisor() ? 'Pending approvals' : 'Work orders';
     return 'EquipFlow';
   });
@@ -217,6 +218,7 @@ export class ShellComponent {
     if (url.startsWith('/ask')) return 'Answers quoted from the plant documentation';
     if (url.startsWith('/diagnose')) return 'Symptom in, drafted work order out';
     if (url.startsWith('/accounts')) return 'Create logins and see who made them';
+    if (url.startsWith('/machines')) return 'Its work orders, open and finished';
     if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
     return '';
   });
