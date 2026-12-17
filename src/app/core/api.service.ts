@@ -11,6 +11,8 @@ import {
   DocumentSummary,
   Equipment,
   IngestDocumentResult,
+  CreatedUser,
+  CreateUserBody,
   SearchResponse,
   WorkOrder
 } from './models';
@@ -109,6 +111,13 @@ export class ApiService {
     return this.http.get<BudgetSummary>(`${this.base}/api/budget/me`);
   }
 
+  // --- Accounts -----------------------------------------------------------
+
+  /** Creates a login. Manager or supervisor only; the API answers 409 for a duplicate username. */
+  createUser(body: CreateUserBody): Observable<CreatedUser> {
+    return this.http.post<CreatedUser>(`${this.base}/api/users`, body);
+  }
+
   // --- Agentic workflow ---------------------------------------------------
 
   /**
@@ -176,10 +185,33 @@ export function describeError(error: unknown): string {
   }
 
   if (error.status === 503) {
-    return 'Maintenance services are temporarily unavailable. Try again shortly.';
+    return (
+      readProblemDetail(error) ??
+      'The model provider did not answer, so the diagnosis did not run. Nothing was analysed and no allowance was spent.'
+    );
   }
 
   return 'We could not complete that action. Please try again. If the problem continues, contact your supervisor.';
+}
+
+/** Reads the `detail` sentence a problem document carries, or null when it carries none. */
+export function readProblemDetail(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) {
+    return null;
+  }
+
+  const body = error.error as Record<string, unknown> | null;
+  if (!body || typeof body !== 'object') {
+    return null;
+  }
+
+  const detail = body['detail'];
+  if (typeof detail !== 'string') {
+    return null;
+  }
+
+  const trimmed = detail.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 /** Reads a 402 body into the structured refusal the API defines. */

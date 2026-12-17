@@ -120,9 +120,21 @@ export interface WorkOrderDraft {
   estimatedCost: number;
 }
 
+export interface StepEvidence {
+  documentTitle: string;
+  section: string | null;
+  page: number | null;
+  content: string;
+}
+
 export interface DiagnosticStep {
   description: string;
   evidenceChunkId: string | null;
+  /**
+   * The passage the server resolved for this step, or an explicit null when it resolved none.
+   * Absent entirely on older API builds, which is why the client still has a fallback lookup.
+   */
+  evidence?: StepEvidence | null;
 }
 
 export interface PlannedSafetyPrerequisite {
@@ -203,4 +215,18 @@ export type DocumentType =
 
 export interface IngestDocumentResult {
   id: string;
+}
+
+export type AccountRole = Role;
+
+export interface CreateUserBody {
+  username: string;
+  password: string;
+  role: AccountRole;
+}
+
+export interface CreatedUser {
+  id: string;
+  username: string;
+  role: AccountRole;
 }
