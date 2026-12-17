@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
-import { API_BASE_URL, DEMO_ACCOUNTS, DEMO_PASSWORD } from './config';
+import { API_BASE_URL } from './config';
 import { isExpired, decodeJwt, readRole, readUserId, readUsername, TokenClaims } from './jwt';
 import { LoginResponse, Role } from './models';
 
@@ -43,15 +43,6 @@ export class AuthService {
     return this.http
       .post<LoginResponse>(`${API_BASE_URL}/api/auth/login`, { username, password })
       .pipe(tap((response) => this.storeToken(response.token)));
-  }
-
-  /** Re-authenticates as another seeded demo user. Used by the role switcher. */
-  switchRole(username: string): Observable<LoginResponse> {
-    return this.login(username, DEMO_PASSWORD);
-  }
-
-  accountForRole(role: Role | null) {
-    return DEMO_ACCOUNTS.find((account) => account.role === role) ?? null;
   }
 
   signOut(navigate = true): void {
