@@ -6,6 +6,7 @@ import { DEMO_QUESTIONS } from '../core/config';
 import { BudgetRefusal, DocumentSummary, DocumentType, SearchResponse, SearchResult } from '../core/models';
 import { BudgetRefusalCardComponent } from '../shared/budget-refusal-card.component';
 import { CitationPanelComponent } from '../shared/citation-panel.component';
+import { matchBadgeClass, matchTier } from '../shared/match-tier';
 import { RichTextComponent } from '../shared/rich-text.component';
 import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component';
 
@@ -233,8 +234,8 @@ import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component'
                   </span>
                   <p class="text-sm font-semibold text-slate-100">Answer</p>
                 </div>
-                <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-300">
-                  Quoted from the manual
+                <span class="rounded-full border px-2.5 py-1 text-[10px] font-medium" [class]="answerBadgeClass()">
+                  {{ answerBadgeLabel() }}
                 </span>
               </div>
 
@@ -251,6 +252,12 @@ import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component'
                   This is the exact wording from the manual, not a summary. The page reference is there so you can check
                   it before you act on it.
                 </p>
+                @if (answerMatchTier() === 'weak') {
+                  <p class="max-w-2xl text-[11px] leading-relaxed text-amber-300/80">
+                    The best matching passage scored below 0.6, so it may not answer this question. Check the page before
+                    you act on it.
+                  </p>
+                }
               </div>
             </section>
 
@@ -397,6 +404,23 @@ export class AskPage implements OnInit {
     const result = this.response();
     return result && !result.isRefusal ? result.results.slice(1) : [];
   });
+
+  /**
+   * The answer is only "quoted from the manual" when the best passage it came from is a real
+   * match. Below that it is the nearest page the search could find, and the badge has to say so
+   * rather than claim the manual answered the question.
+   */
+  readonly answerMatchTier = computed(() => matchTier(this.topResult()?.score));
+
+  readonly answerBadgeLabel = computed(() =>
+    this.answerMatchTier() === 'weak' ? 'Possible match' : 'Quoted from the manual'
+  );
+
+  readonly answerBadgeClass = computed(() =>
+    this.answerMatchTier() === 'weak'
+      ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+      : matchBadgeClass(this.answerMatchTier())
+  );
 
   ngOnInit(): void {
     const question = this.route.snapshot.queryParamMap.get('question') ?? '';

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { SearchResult } from '../core/models';
+import { matchBadgeClass as badgeClassFor, matchLabel as labelFor, matchTier } from './match-tier';
 
 /**
  * The manual reference shown alongside an answer.
@@ -50,18 +51,9 @@ export class CitationPanelComponent {
     return page === null || page === undefined ? '—' : String(page);
   });
 
-  readonly matchLabel = computed(() => {
-    const score = this.result().score;
-    return score >= 0.8 ? 'Strong match' : score >= 0.6 ? 'Good match' : 'Possible match';
-  });
+  private readonly tier = computed(() => matchTier(this.result().score));
 
-  readonly matchClass = computed(() => {
-    const score = this.result().score;
-    if (score >= 0.8) {
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
-    }
-    return score >= 0.6
-      ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
-      : 'border-slate-700 bg-slate-800/60 text-slate-300';
-  });
+  readonly matchLabel = computed(() => labelFor(this.tier()));
+
+  readonly matchClass = computed(() => badgeClassFor(this.tier()));
 }
