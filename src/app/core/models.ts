@@ -93,6 +93,26 @@ export interface AddSafetyPrerequisiteBody {
   sortOrder: number;
 }
 
+export interface BudgetIncreaseRequest {
+  id: string;
+  requestedAmount: number;
+  reason: string;
+  /** "Pending", "Approved" or "Rejected", as the API serialises the enum. */
+  status: string;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export interface PendingBudgetIncrease {
+  id: string;
+  userId: string;
+  /** Present once the API adds it; until then the screen falls back to the short id. */
+  username?: string | null;
+  requestedAmount: number;
+  reason: string;
+  createdAt: string;
+}
+
 export interface RunHistory {
   runId: string;
   timestamp: string;
@@ -201,6 +221,13 @@ export interface Equipment {
   line: string | null;
 }
 
+export interface CrewMember {
+  id: string;
+  username: string;
+  role: string;
+  isActive: boolean;
+}
+
 export interface DocumentSummary {
   id: string;
   title: string;
@@ -211,6 +238,10 @@ export interface DocumentSummary {
   version: string;
   format: string;
   createdAt: string;
+  /** Not returned by the API yet; the documents screen shows — until it is. */
+  equipmentId?: string | null;
+  equipmentName?: string | null;
+  productionLine?: string | null;
 }
 
 /** Mirrors EquipFlow.Domain.Enums.DocumentType. */
