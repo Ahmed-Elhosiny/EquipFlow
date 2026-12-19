@@ -90,15 +90,19 @@ export function formatMoney(value: number | null | undefined): string {
     return '—';
   }
 
-  if (value > 0 && Math.round(value * 100) === 0) {
-    return 'less than $0.01';
-  }
+  // A real run costs a fraction of a cent, and the ledger records it. Rounding it to a phrase
+  // ("less than $0.01") hid the number and made the governor look decorative, so anything
+  // under a dollar keeps four decimals.
+  // A whole number of cents keeps two decimals; anything with a sub-cent remainder keeps
+  // four, so $4.9991 left does not print as $5.00.
+  const cents = value * 100;
+  const digits = Math.abs(cents - Math.round(cents)) < 1e-6 ? 2 : 4;
 
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
   }).format(value);
 }
 
