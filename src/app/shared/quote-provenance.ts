@@ -16,7 +16,7 @@ import { Block, Segment, normalizeSectionMarkers, parseDocument } from '../core/
 
 export const QUOTED_LABEL = 'Quoted from the manual';
 
-export const NOT_VERBATIM_LABEL = 'Not quoted word for word';
+export const NOT_VERBATIM_LABEL = 'Check this against the page';
 
 /** Every word the renderer will put on screen for a passage, in the order it appears. */
 export function renderedWords(passage: string | null | undefined): string[] {
