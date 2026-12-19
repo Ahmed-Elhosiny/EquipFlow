@@ -43,6 +43,10 @@ Approving is a supervisor action and the API refuses it for any other role, so t
 | `/ask` | Technician, Engineer, Manager | Ask the manuals. Quoted answer with its page, or a refusal. Managers can add a manual. |
 | `/work-orders` | Everyone | The work order queue. Supervisors see what is waiting for their decision. |
 | `/work-orders/:id` | Everyone | The full record: safety steps, approval history, dispatch. |
+| `/documents` | Everyone | The corpus the AI answers from: what is in it and what kind of document each one is. Read-only. Machine and line have a column, filled from the document when the API returns them, which it does not yet, so both cells show a dash. |
+| `/budget` | Everyone | The cost governor from the inside: what the allowance has left, what each run cost, and the request-for-more loop. Managers and supervisors also see the requests waiting for their decision. |
+| `/fleet` | Manager, Supervisor | Every work order across the plant, filtered and paged by the API rather than in the browser, opening the same detail record. Supervisors can cancel from here. |
+| `/decisions` | Supervisor | What that supervisor approved, rejected or cancelled, so an order stays visible after it leaves the pending queue. |
 | `/login` | — | Sign in as one of the four seeded roles. |
 
 ## Architecture
@@ -52,7 +56,7 @@ src/app/
   core/       API client, authentication, configuration, models and utilities
   shared/     Citations, rich text, the budget refusal card and the run/cost drawer
   layout/     Application shell and navigation
-  pages/      Login, diagnose, ask, work orders
+  pages/      Login, diagnose, ask, work orders, machine, documents, budget, fleet
 ```
 
 Angular 20 standalone components with signals and Tailwind CSS. There is no state management library.
@@ -106,7 +110,7 @@ The cost governor estimates and reserves budget for agent work, then reconciles 
 
 ## What is honest about this build
 
-- The corpus is synthetic. The screenshots in `screenshots/` were captured against a mock API, not the live backend.
+- The corpus is synthetic. The screenshots in `screenshots/` were captured against a mock API, not the live backend, and they predate the current build: `07-budget.png` and `10-budget-402.png` show an earlier budget screen, and there is no committed image at all of the documents, fleet or decisions screens, so the route table above is the only description of those three.
 - There are no tests.
 - The analyze call is one blocking request: the API writes the run events when the whole workflow finishes, so the UI can show the three agents working with an elapsed timer, and their real per-agent timings only once the run log lands. It does not stream per-agent progress.
 - Approving is supervisor-only in the API, and the analysis is closed to the supervisor. The UI keeps both rules and hands the work order over in one click rather than faking a single-account approval.
