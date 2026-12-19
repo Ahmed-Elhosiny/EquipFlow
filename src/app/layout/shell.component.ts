@@ -216,8 +216,8 @@ export class ShellComponent {
 
     items.push({
       path: '/budget',
-      label: 'Your allowance',
-      hint: 'What the AI has cost and what is left',
+      label: this.auth.isSupervisor() ? 'Allowance requests' : 'Your allowance',
+      hint: this.auth.isSupervisor() ? 'What the crew has asked for' : 'What the AI has cost and what is left',
       icon: 'M4 7h16v10H4V7Zm0 4h16M8 15h3'
     });
 
@@ -240,7 +240,7 @@ export class ShellComponent {
     if (url.startsWith('/work-orders/new')) return 'New work order';
     if (url.startsWith('/work-orders/')) return 'Work order';
     if (url.startsWith('/accounts')) return 'Accounts';
-    if (url.startsWith('/budget')) return 'Your allowance';
+    if (url.startsWith('/budget')) return this.auth.isSupervisor() ? 'Allowance requests' : 'Your allowance';
     if (url.startsWith('/documents')) return 'The plant documents';
     if (url.startsWith('/fleet')) return 'Every work order';
     if (url.startsWith('/decisions')) return 'What you decided';
