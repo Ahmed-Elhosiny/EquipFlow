@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from './config';
@@ -8,11 +8,13 @@ import {
   AnalyzeResponse,
   BudgetIncreaseRequest,
   BudgetSummary,
+  PagedWorkOrders,
   PendingBudgetIncrease,
   RunHistory,
   CreateWorkOrderBody,
   DocumentSummary,
   Equipment,
+  FleetWorkOrderQuery,
   EquipmentMaintenance,
   IngestDocumentResult,
   CreatedUser,
@@ -177,6 +179,22 @@ export class ApiService {
     );
   }
 
+  /** Every user's work orders, filtered and paged by the API. Manager and Supervisor only. */
+  fleetWorkOrders(query: FleetWorkOrderQuery): Observable<PagedWorkOrders> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && `${value}`.length > 0) {
+        params = params.set(key, `${value}`);
+      }
+    }
+    return this.http.get<PagedWorkOrders>(`${this.base}/api/workorders/fleet`, { params });
+  }
+
+  /** Supervisor only. The API answers 409 with a sentence when the state does not allow it. */
+  cancelWorkOrder(id: string, comment: string | null): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/workorders/${id}/cancel`, { comment });
+  }
+
   agentRun(runId: string): Observable<AgentRun> {
     return this.http.get<AgentRun>(`${this.base}/api/runs/${runId}`);
   }
@@ -213,7 +231,7 @@ export function describeError(error: unknown): string {
   }
 
   if (error.status === 409) {
-    return 'This work order has changed. Refresh and try again.';
+    return readProblemSentence(error) ?? 'This work order has changed. Refresh and try again.';
   }
 
   if (error.status === 413) {
@@ -256,6 +274,25 @@ export function readProblemDetail(error: unknown): string | null {
 
   const trimmed = detail.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Reads the sentence a 409 carries. The cancel route answers with the message itself rather than a
+ * problem document, so a bare string body is read before falling back to `detail`.
+ */
+export function readProblemSentence(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) {
+    return null;
+  }
+
+  if (typeof error.error === 'string') {
+    const text = error.error.trim();
+    if (text.length > 0) {
+      return text;
+    }
+  }
+
+  return readProblemDetail(error);
 }
 
 /** Reads a 402 body into the structured refusal the API defines. */
