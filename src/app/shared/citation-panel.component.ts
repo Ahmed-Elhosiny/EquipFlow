@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { SearchResult } from '../core/models';
-import { matchBadgeClass as badgeClassFor, matchLabel as labelFor, matchTier } from './match-tier';
 
 /**
  * The manual reference shown alongside an answer.
@@ -13,11 +12,6 @@ import { matchBadgeClass as badgeClassFor, matchLabel as labelFor, matchTier } f
     <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <div class="flex items-center justify-between gap-2">
         <p class="eyebrow">Source document</p>
-        @if (showMatch()) {
-          <span class="rounded-full border px-2 py-0.5 text-[10px] font-medium" [class]="matchClass()">
-            {{ matchLabel() }}
-          </span>
-        }
       </div>
 
       <p class="mt-2 text-sm font-medium leading-snug text-slate-100">{{ result().citation.documentTitle }}</p>
@@ -44,16 +38,9 @@ import { matchBadgeClass as badgeClassFor, matchLabel as labelFor, matchTier } f
 export class CitationPanelComponent {
   readonly result = input.required<SearchResult>();
   readonly showSampleLabel = input(true);
-  readonly showMatch = input(true);
 
   readonly page = computed(() => {
     const page = this.result().citation.page;
     return page === null || page === undefined ? '—' : String(page);
   });
-
-  private readonly tier = computed(() => matchTier(this.result().score));
-
-  readonly matchLabel = computed(() => labelFor(this.tier()));
-
-  readonly matchClass = computed(() => badgeClassFor(this.tier()));
 }
