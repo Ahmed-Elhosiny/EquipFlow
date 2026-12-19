@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { DEMO_QUESTIONS } from '../core/config';
-import { BudgetRefusal, DocumentSummary, DocumentType, SearchResponse, SearchResult } from '../core/models';
+import { BudgetRefusal, DocumentSummary, DocumentType, Equipment, SearchResponse, SearchResult } from '../core/models';
 import { BudgetRefusalCardComponent } from '../shared/budget-refusal-card.component';
 import { CitationPanelComponent } from '../shared/citation-panel.component';
 import {
@@ -132,6 +132,25 @@ import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component'
                 <label class="label" for="manual-section">Section</label>
                 <input id="manual-section" class="input" type="text" placeholder="Maintenance"
                   [value]="uploadSection()" (input)="uploadSection.set(valueOf($event))" />
+              </div>
+              <div>
+                <label class="label" for="manual-equipment">Machine</label>
+                <select
+                  id="manual-equipment"
+                  class="input"
+                  [value]="uploadEquipmentId()"
+                  (change)="setUploadEquipment(valueOf($event))"
+                >
+                  <option value="">Not about one machine</option>
+                  @for (item of equipment(); track item.id) {
+                    <option [value]="item.id">{{ item.name }}{{ item.line ? ' · ' + item.line : '' }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="manual-line">Production line</label>
+                <input id="manual-line" class="input" type="text" placeholder="Line-1"
+                  [value]="uploadProductionLine()" (input)="uploadProductionLine.set(valueOf($event))" />
               </div>
             </div>
 
@@ -391,6 +410,9 @@ export class AskPage implements OnInit {
 
   // Add a manual
   readonly file = signal<File | null>(null);
+  readonly uploadEquipmentId = signal('');
+  readonly uploadProductionLine = signal('');
+  readonly equipment = signal<Equipment[]>([]);
   readonly uploadType = signal<DocumentType>('EquipmentManual');
   readonly uploadSource = signal('');
   readonly uploadSection = signal('');
@@ -425,6 +447,11 @@ export class AskPage implements OnInit {
   readonly answerBadgeClass = computed(() => quoteBadgeClass(this.answerIsVerbatim()));
 
   ngOnInit(): void {
+    this.api.equipment().subscribe({
+      next: (items) => this.equipment.set(items),
+      error: () => this.equipment.set([])
+    });
+
     const question = this.route.snapshot.queryParamMap.get('question') ?? '';
     this.query.set(question);
     this.loadDocuments();
@@ -552,6 +579,15 @@ export class AskPage implements OnInit {
     this.uploaded.set(null);
   }
 
+  /** Choosing a machine also fills its line, which the API wants as its own field. */
+  setUploadEquipment(id: string): void {
+    this.uploadEquipmentId.set(id);
+    const machine = this.equipment().find((item) => item.id === id);
+    if (machine?.line) {
+      this.uploadProductionLine.set(machine.line);
+    }
+  }
+
   upload(event: Event): void {
     event.preventDefault();
     const file = this.file();
@@ -567,6 +603,14 @@ export class AskPage implements OnInit {
     body.append('section', this.uploadSection());
     body.append('version', this.uploadVersion());
     body.append('format', file.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'DOCX');
+    // equipmentId and productionLine are what filtered retrieval matches on. The API ignores
+    // them until the ingest change lands, so they are sent as the names it will accept.
+    if (this.uploadEquipmentId()) {
+      body.append('equipmentId', this.uploadEquipmentId());
+    }
+    if (this.uploadProductionLine().trim()) {
+      body.append('productionLine', this.uploadProductionLine().trim());
+    }
 
     this.uploading.set(true);
     this.uploadError.set(null);

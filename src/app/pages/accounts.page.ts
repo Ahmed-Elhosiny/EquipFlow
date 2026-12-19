@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { AccountRole, CreatedUser, Role } from '../core/models';
+import { AccountRole, CreatedUser, CrewMember, Role } from '../core/models';
 
 interface CreatedRow extends CreatedUser {
   createdBy: string;
@@ -119,15 +119,49 @@ interface ProblemDetail {
         <section class="panel overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
             <div>
-              <p class="text-sm font-semibold text-slate-100">Created in this session</p>
-              <p class="text-[11px] text-slate-500">The API has no list endpoint yet, so this is what this browser created.</p>
+              <p class="text-sm font-semibold text-slate-100">{{ crewAvailable() ? 'The crew' : 'Created in this session' }}</p>
+              <p class="text-[11px] text-slate-500">
+                @if (crewAvailable()) {
+                  Everyone with a login, ordered by username. Read-only: the API has no edit or delete route.
+                } @else {
+                  The API has no list endpoint yet, so this is what this browser created.
+                }
+              </p>
             </div>
             <span class="font-mono text-[11px] text-slate-500">
-              {{ rows().length }} {{ rows().length === 1 ? 'account' : 'accounts' }}
+              @if (crewAvailable()) {
+                {{ crew().length }} {{ crew().length === 1 ? 'account' : 'accounts' }}
+              } @else {
+                {{ rows().length }} {{ rows().length === 1 ? 'account' : 'accounts' }}
+              }
             </span>
           </div>
 
-          @if (rows().length === 0) {
+          @if (crewAvailable()) {
+            @if (crew().length === 0) {
+              <p class="px-5 py-8 text-[13px] text-slate-500">No accounts exist yet.</p>
+            } @else {
+              <ul class="divide-y divide-slate-800/70">
+                @for (member of crew(); track member.id) {
+                  <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
+                    <p class="font-mono text-[13px] text-slate-100">{{ member.username }}</p>
+                    <span
+                      class="rounded-full border border-slate-700/70 bg-slate-950/50 px-2 py-0.5 text-[10px] font-medium text-slate-300"
+                      >{{ member.role }}</span
+                    >
+                    @if (member.username === auth.username()) {
+                      <span class="text-[11px] text-slate-500">you</span>
+                    }
+                    <span
+                      class="ml-auto text-[11px]"
+                      [class]="member.isActive ? 'text-emerald-300/80' : 'text-slate-500'"
+                      >{{ member.isActive ? 'Active' : 'Inactive' }}</span
+                    >
+                  </li>
+                }
+              </ul>
+            }
+          } @else if (rows().length === 0) {
             <p class="px-5 py-8 text-[13px] leading-relaxed text-slate-500">
               No accounts created yet. Each one appears here with the account that created it.
             </p>
@@ -164,8 +198,28 @@ export class AccountsPage {
   readonly fieldErrors = signal<Record<string, string>>({});
   readonly created = signal<string | null>(null);
   readonly rows = signal<CreatedRow[]>([]);
+  readonly crew = signal<CrewMember[]>([]);
+  readonly crewAvailable = signal(false);
 
   readonly isManager = computed(() => this.auth.role() === 'Manager');
+
+  constructor() {
+    this.loadCrew();
+  }
+
+  /** The crew list is a newer endpoint; until it is deployed this falls back to the session list. */
+  loadCrew(): void {
+    this.api.users().subscribe({
+      next: (members) => {
+        this.crew.set(members);
+        this.crewAvailable.set(true);
+      },
+      error: () => {
+        this.crew.set([]);
+        this.crewAvailable.set(false);
+      }
+    });
+  }
 
   /** A manager may not hand out the supervisor role; the API refuses it anyway. */
   readonly roleOptions = computed<AccountRole[]>(() =>

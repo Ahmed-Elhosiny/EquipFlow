@@ -6,13 +6,17 @@ import {
   AddSafetyPrerequisiteBody,
   AgentRun,
   AnalyzeResponse,
+  BudgetIncreaseRequest,
   BudgetSummary,
+  PendingBudgetIncrease,
+  RunHistory,
   CreateWorkOrderBody,
   DocumentSummary,
   Equipment,
   EquipmentMaintenance,
   IngestDocumentResult,
   CreatedUser,
+  CrewMember,
   CreateUserBody,
   SearchResponse,
   WorkOrder
@@ -120,9 +124,40 @@ export class ApiService {
     return this.http.get<BudgetSummary>(`${this.base}/api/budget/me`);
   }
 
+  /** The caller's own run spend history (cost governor). */
+  spend(): Observable<RunHistory[]> {
+    return this.http.get<RunHistory[]>(`${this.base}/api/cost/spend`);
+  }
+
+  // --- Allowance increase requests -----------------------------------------
+
+  requestBudgetIncrease(amount: number, reason: string): Observable<{ requestId: string }> {
+    return this.http.post<{ requestId: string }>(`${this.base}/api/budgets/me/increase-request`, {
+      amount,
+      reason
+    });
+  }
+
+  myBudgetRequests(): Observable<BudgetIncreaseRequest[]> {
+    return this.http.get<BudgetIncreaseRequest[]>(`${this.base}/api/budgets/me/increase-requests`);
+  }
+
+  pendingBudgetRequests(): Observable<PendingBudgetIncrease[]> {
+    return this.http.get<PendingBudgetIncrease[]>(`${this.base}/api/budgets/increase-requests/pending`);
+  }
+
+  reviewBudgetRequest(id: string, isApproved: boolean): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/budgets/increase-requests/${id}/review`, { isApproved });
+  }
+
   // --- Accounts -----------------------------------------------------------
 
   /** Creates a login. Manager or supervisor only; the API answers 409 for a duplicate username. */
+  /** The crew list. Manager and Supervisor only; read-only, there is no edit or delete route. */
+  users(): Observable<CrewMember[]> {
+    return this.http.get<CrewMember[]>(`${this.base}/api/users`);
+  }
+
   createUser(body: CreateUserBody): Observable<CreatedUser> {
     return this.http.post<CreatedUser>(`${this.base}/api/users`, body);
   }
