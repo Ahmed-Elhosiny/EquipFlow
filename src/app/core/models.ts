@@ -78,6 +78,25 @@ export interface EquipmentMaintenance {
   decisionComment: string | null;
 }
 
+export interface PagedWorkOrders {
+  items: WorkOrder[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+export interface FleetWorkOrderQuery {
+  status?: string;
+  equipment?: string;
+  createdBy?: string;
+  createdFrom?: string;
+  createdTo?: string;
+  decidedBy?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export interface CreateWorkOrderBody {
   title: string;
   symptom: string;

@@ -50,6 +50,18 @@ export const routes: Routes = [
           import('./pages/machine-detail.page').then((module) => module.MachineDetailPage)
       },
       {
+        path: 'fleet',
+        canActivate: [roleGuard(['Manager', 'Supervisor'])],
+        data: { mode: 'fleet' },
+        loadComponent: () => import('./pages/fleet.page').then((module) => module.FleetPage)
+      },
+      {
+        path: 'decisions',
+        canActivate: [roleGuard(['Supervisor'])],
+        data: { mode: 'decisions' },
+        loadComponent: () => import('./pages/fleet.page').then((module) => module.FleetPage)
+      },
+      {
         path: 'work-orders',
         loadComponent: () => import('./pages/work-orders.page').then((module) => module.WorkOrdersPage)
       },

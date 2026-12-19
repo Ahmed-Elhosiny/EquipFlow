@@ -189,6 +189,24 @@ export class ShellComponent {
       icon: 'M7 3h7l4 4v14H7V3Zm7 1.5V8h3.5M9.5 12h6M9.5 15.5h6M9.5 8.5h2'
     });
 
+    if (this.auth.isSupervisor()) {
+      items.push({
+        path: '/decisions',
+        label: 'My decisions',
+        hint: 'What you approved, rejected or cancelled',
+        icon: 'M9 12.5l2 2 4-4.5M5 5h14v14H5V5Z'
+      });
+    }
+
+    if (this.auth.role() === 'Manager' || this.auth.isSupervisor()) {
+      items.push({
+        path: '/fleet',
+        label: 'Fleet work orders',
+        hint: 'Every order, filtered and paged',
+        icon: 'M4 6h16M4 12h16M4 18h10'
+      });
+    }
+
     items.push({
       path: '/documents',
       label: 'Manuals',
@@ -224,6 +242,8 @@ export class ShellComponent {
     if (url.startsWith('/accounts')) return 'Accounts';
     if (url.startsWith('/budget')) return 'Your allowance';
     if (url.startsWith('/documents')) return 'The plant documents';
+    if (url.startsWith('/fleet')) return 'Every work order';
+    if (url.startsWith('/decisions')) return 'What you decided';
     if (url.startsWith('/machines')) return 'Machine';
     if (url.startsWith('/work-orders')) return this.auth.isSupervisor() ? 'Pending approvals' : 'Work orders';
     return 'EquipFlow';
@@ -236,6 +256,8 @@ export class ShellComponent {
     if (url.startsWith('/accounts')) return 'Create logins and see who made them';
     if (url.startsWith('/budget')) return 'What the AI has cost you this month';
     if (url.startsWith('/documents')) return 'Everything the AI is allowed to answer from';
+    if (url.startsWith('/fleet')) return 'Across the whole plant, paged by the API';
+    if (url.startsWith('/decisions')) return 'Your record after the queue moves on';
     if (url.startsWith('/machines')) return 'Its work orders, open and finished';
     if (url.startsWith('/work-orders')) return 'Draft, submit and track work orders';
     return '';
