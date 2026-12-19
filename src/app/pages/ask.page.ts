@@ -6,7 +6,12 @@ import { DEMO_QUESTIONS } from '../core/config';
 import { BudgetRefusal, DocumentSummary, DocumentType, SearchResponse, SearchResult } from '../core/models';
 import { BudgetRefusalCardComponent } from '../shared/budget-refusal-card.component';
 import { CitationPanelComponent } from '../shared/citation-panel.component';
-import { matchBadgeClass, matchTier } from '../shared/match-tier';
+import {
+  NOT_VERBATIM_LABEL,
+  QUOTED_LABEL,
+  isVerbatimQuote,
+  quoteBadgeClass
+} from '../shared/quote-provenance';
 import { RichTextComponent } from '../shared/rich-text.component';
 import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component';
 
@@ -248,14 +253,15 @@ import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component'
 
               <div class="flex flex-wrap items-start gap-2 border-t border-slate-800/80 bg-slate-950/40 px-5 py-3">
                 <span class="mt-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-800 text-[9px] text-slate-400">i</span>
-                <p class="max-w-2xl text-[11px] leading-relaxed text-slate-500">
-                  This is the exact wording from the manual, not a summary. The page reference is there so you can check
-                  it before you act on it.
-                </p>
-                @if (answerMatchTier() === 'weak') {
-                  <p class="max-w-2xl text-[11px] leading-relaxed text-amber-300/80">
-                    The best matching passage scored below 0.6, so it may not answer this question. Check the page before
-                    you act on it.
+                @if (answerIsVerbatim()) {
+                  <p class="max-w-2xl text-[11px] leading-relaxed text-slate-500">
+                    This is the exact wording from the manual, not a summary. The page reference is there so you can check
+                    it before you act on it.
+                  </p>
+                } @else {
+                  <p class="max-w-2xl text-[11px] leading-relaxed text-slate-500">
+                    This is the passage the search found, but what is on screen is not word for word the passage text, so
+                    read the page before you act on it.
                   </p>
                 }
               </div>
@@ -406,21 +412,17 @@ export class AskPage implements OnInit {
   });
 
   /**
-   * The answer is only "quoted from the manual" when the best passage it came from is a real
-   * match. Below that it is the nearest page the search could find, and the badge has to say so
-   * rather than claim the manual answered the question.
+   * The badge claims provenance, not relevance: the words on screen are the passage's words. That
+   * is checkable, and it is checked. Whether a passage answers the question is not measurable from
+   * the retrieval score, so the panel does not claim it either way.
    */
-  readonly answerMatchTier = computed(() => matchTier(this.topResult()?.score));
+  readonly answerIsVerbatim = computed(() => isVerbatimQuote(this.topResult()?.content));
 
   readonly answerBadgeLabel = computed(() =>
-    this.answerMatchTier() === 'weak' ? 'Possible match' : 'Quoted from the manual'
+    this.answerIsVerbatim() ? QUOTED_LABEL : NOT_VERBATIM_LABEL
   );
 
-  readonly answerBadgeClass = computed(() =>
-    this.answerMatchTier() === 'weak'
-      ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
-      : matchBadgeClass(this.answerMatchTier())
-  );
+  readonly answerBadgeClass = computed(() => quoteBadgeClass(this.answerIsVerbatim()));
 
   ngOnInit(): void {
     const question = this.route.snapshot.queryParamMap.get('question') ?? '';
