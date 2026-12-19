@@ -257,10 +257,33 @@ export interface DocumentSummary {
   version: string;
   format: string;
   createdAt: string;
-  /** Not returned by the API yet; the documents screen shows — until it is. */
-  equipmentId?: string | null;
-  equipmentName?: string | null;
-  productionLine?: string | null;
+  /** The machine the document is filed under, read from its chunks. Null when it is plant-wide. */
+  equipment: string | null;
+  /** The line the document is filed under. Null for all lines. */
+  productionLine: string | null;
+}
+
+/**
+ * One passage of a document, as GET /api/documents/{id}/chunks returns it.
+ *
+ * The API orders them by page then section, which is the reading order; the screen keeps
+ * that order rather than sorting again. A DOCX carries no pagination, so page is null there,
+ * and a document ingested before sections and pages were recorded has null pages throughout.
+ */
+export interface DocumentChunk {
+  id: string;
+  section: string | null;
+  page: number | null;
+  content: string;
+}
+
+/** What PUT /api/budgets/{userId} answers with: the limit now in force, not the caller's own summary. */
+export interface UserBudget {
+  userId: string;
+  totalLimit: number;
+  consumed: number;
+  reserved: number;
+  available: number;
 }
 
 /** Mirrors EquipFlow.Domain.Enums.DocumentType. */

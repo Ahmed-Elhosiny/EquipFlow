@@ -6,10 +6,12 @@ import { formatDateTime, formatMoney, shortId } from '../core/format';
 import {
   AgentRun,
   BudgetIncreaseRequest,
+  CrewMember,
   BudgetSummary,
   PendingBudgetIncrease,
   RunHistory
 } from '../core/models';
+import { PendingBudgetRequestsComponent } from '../shared/pending-budget-requests.component';
 import { RunDrawerComponent } from '../shared/run-drawer.component';
 
 /**
@@ -22,19 +24,30 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
 @Component({
   selector: 'app-budget-page',
   standalone: true,
-  imports: [RunDrawerComponent],
+  imports: [PendingBudgetRequestsComponent, RunDrawerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="eyebrow">Cost governor</p>
-          <h1 class="page-title mt-1">Your allowance</h1>
-          <p class="page-sub max-w-2xl">
-            The AI work you run is paid for out of a monthly allowance. This is what it has left, what each run cost,
-            and how to ask for more when it runs out.
-          </p>
-        </div>
+        @if (isSupervisor()) {
+          <div>
+            <p class="eyebrow">Cost governor</p>
+            <h1 class="page-title mt-1">Allowance requests</h1>
+            <p class="page-sub max-w-2xl">
+              What the people who use the AI have asked for. You decide on it here. A supervisor does not run the AI,
+              so there is no allowance of your own on this screen.
+            </p>
+          </div>
+        } @else {
+          <div>
+            <p class="eyebrow">Cost governor</p>
+            <h1 class="page-title mt-1">Your allowance</h1>
+            <p class="page-sub max-w-2xl">
+              The AI work you run is paid for out of a monthly allowance. This is what it has left, what each run cost,
+              and how to ask for more when it runs out.
+            </p>
+          </div>
+        }
 
         <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
@@ -48,6 +61,16 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
         </button>
       </header>
 
+      @if (isSupervisor()) {
+        <app-pending-budget-requests
+          [requests]="pending()"
+          [error]="pendingError()"
+          [reviewError]="reviewError()"
+          [notice]="reviewNotice()"
+          [busyId]="busyRequest()"
+          (decide)="review($event.request, $event.approve)"
+        />
+      } @else {
       @if (loading()) {
         <section class="panel panel-pad space-y-3" role="status" aria-busy="true" aria-label="Loading your allowance">
           <div class="skeleton h-8 w-1/3"></div>
@@ -81,7 +104,13 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
                 <span class="text-2xl font-semibold text-slate-100">{{ money(budget.available) }}</span>
                 <span class="ml-1.5 text-slate-500">left of {{ money(budget.totalBudget) }}</span>
               </p>
-              <p class="font-mono text-[11px] text-slate-500">{{ percentUsed() }}% used</p>
+              <div class="text-right">
+                <p class="font-mono text-[11px] text-slate-500">{{ percentUsed() }}% used</p>
+                <p class="mt-1 text-[13px] text-slate-400">
+                  Spent this month
+                  <span class="ml-1 font-mono text-slate-100">{{ money(budget.consumed) }}</span>
+                </p>
+              </div>
             </div>
 
             <div
@@ -213,69 +242,73 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
           </div>
         </section>
 
-        <!-- Reviewing other people's requests -->
+        <!-- Setting someone's limit outright -->
         @if (canReview()) {
           <section class="panel overflow-hidden">
             <div
               class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3"
             >
               <div>
-                <p class="text-sm font-semibold text-slate-100">Requests waiting for you</p>
+                <p class="text-sm font-semibold text-slate-100">Set budget limit</p>
                 <p class="mt-0.5 text-[11px] text-slate-500">
-                  Approving raises that person's limit through the API. Rejecting leaves it as it is.
+                  The number is that person's <span class="text-slate-300">new total</span> for the month, not an
+                  addition to it. Setting 0.01 leaves them one cent, which is how the refusal is reached on purpose.
                 </p>
               </div>
-              @if (pending().length > 0) {
-                <p class="font-mono text-[11px] text-slate-500">{{ pending().length }} waiting</p>
-              }
             </div>
 
-            @if (pendingError()) {
-              <p class="px-5 py-4 text-[13px] text-rose-200">{{ pendingError() }}</p>
-            } @else if (pending().length === 0) {
-              <p class="px-5 py-6 text-[13px] text-slate-500">Nothing is waiting for a decision.</p>
-            } @else {
-              <ul class="divide-y divide-slate-800/70">
-                @for (request of pending(); track request.id) {
-                  <li class="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5">
-                    <div class="min-w-0">
-                      <p class="text-[13px] font-medium text-slate-200">
-                        {{ money(request.requestedAmount) }}
-                        <span class="ml-1.5 font-mono text-[11px] text-slate-500">{{ requester(request) }}</span>
-                      </p>
-                      <p class="mt-1 text-[12px] leading-relaxed text-slate-400">{{ request.reason }}</p>
-                      <p class="mt-1 text-[11px] text-slate-500">Asked {{ when(request.createdAt) }}</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        class="btn-primary h-8 py-1 text-xs"
-                        [disabled]="busyRequest() === request.id"
-                        (click)="review(request, true)"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        class="btn-secondary h-8 py-1 text-xs"
-                        [disabled]="busyRequest() === request.id"
-                        (click)="review(request, false)"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </li>
-                }
-              </ul>
-            }
+            <form class="grid gap-3 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_160px_auto]" (submit)="setLimit($event)">
+              <div>
+                <label class="label" for="limit-user">Person</label>
+                <select id="limit-user" class="input" [value]="limitUserId()" (change)="limitUserId.set(valueOf($event))">
+                  <option value="">Choose someone</option>
+                  @for (member of crew(); track member.id) {
+                    <option [value]="member.id">{{ member.username }} · {{ member.role }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="limit-amount">New limit, dollars</label>
+                <input
+                  id="limit-amount"
+                  class="input font-mono"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.01"
+                  [value]="limitAmount()"
+                  (input)="limitAmount.set(valueOf($event))"
+                />
+              </div>
+              <div class="flex items-end">
+                <button type="submit" class="btn-primary" [disabled]="settingLimit() || !canSetLimit()">
+                  @if (settingLimit()) {
+                    Setting
+                  } @else {
+                    Set budget limit
+                  }
+                </button>
+              </div>
+            </form>
 
-            @if (reviewError()) {
-              <p class="border-t border-slate-800/70 px-5 py-3 text-[12.5px] text-rose-200">{{ reviewError() }}</p>
+            @if (limitError()) {
+              <p class="border-t border-slate-800/70 px-5 py-3 text-[12.5px] text-rose-200">{{ limitError() }}</p>
             }
-            @if (reviewNotice()) {
-              <p class="border-t border-slate-800/70 px-5 py-3 text-[12.5px] text-emerald-200">{{ reviewNotice() }}</p>
+            @if (limitNotice()) {
+              <p class="border-t border-slate-800/70 px-5 py-3 text-[12.5px] text-emerald-200">{{ limitNotice() }}</p>
             }
           </section>
+        }
+
+        @if (canReview()) {
+          <app-pending-budget-requests
+            [requests]="pending()"
+            [error]="pendingError()"
+            [reviewError]="reviewError()"
+            [notice]="reviewNotice()"
+            [busyId]="busyRequest()"
+            (decide)="review($event.request, $event.approve)"
+          />
         }
 
         <section class="panel overflow-hidden">
@@ -348,6 +381,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
           <app-run-drawer mode="run" [run]="run" />
         }
       }
+      }
     </div>
   `
 })
@@ -377,6 +411,13 @@ export class BudgetPage implements OnInit {
   readonly reviewError = signal<string | null>(null);
   readonly reviewNotice = signal<string | null>(null);
 
+  readonly crew = signal<CrewMember[]>([]);
+  readonly limitUserId = signal('');
+  readonly limitAmount = signal('');
+  readonly settingLimit = signal(false);
+  readonly limitError = signal<string | null>(null);
+  readonly limitNotice = signal<string | null>(null);
+
   readonly amount = signal('');
   readonly reason = signal('');
   readonly submitting = signal(false);
@@ -390,9 +431,17 @@ export class BudgetPage implements OnInit {
   readonly reservedPercent = computed(() => this.share(this.summary()?.reserved ?? 0));
   readonly percentUsed = computed(() => Math.round(this.consumedPercent() + this.reservedPercent()));
 
+  /** A supervisor does not run the AI, so there is no allowance of their own to show. */
+  readonly isSupervisor = computed(() => this.auth.role() === 'Supervisor');
+
   readonly canReview = computed(() => {
     const role = this.auth.role();
     return role === 'Manager' || role === 'Supervisor';
+  });
+
+  readonly canSetLimit = computed(() => {
+    const amount = Number(this.limitAmount());
+    return this.limitUserId().length > 0 && Number.isFinite(amount) && amount >= 0;
   });
 
   readonly canSubmit = computed(() => {
@@ -429,6 +478,14 @@ export class BudgetPage implements OnInit {
     this.openRun.set(null);
     this.runError.set(null);
 
+    // A supervisor has no budget of their own; asking for one returns a 404 that used to
+    // stop the page before it ever reached the list they are here for.
+    if (this.isSupervisor()) {
+      this.loading.set(false);
+      this.loadPending();
+      return;
+    }
+
     // Totals come from the budget endpoint; the run list from the spend endpoint,
     // whose status distinguishes a run still holding its reservation.
     this.api.myBudget().subscribe({
@@ -439,6 +496,7 @@ export class BudgetPage implements OnInit {
         this.loadMyRequests();
         if (this.canReview()) {
           this.loadPending();
+          this.loadCrew();
         }
       },
       error: (error: unknown) => {
@@ -482,6 +540,46 @@ export class BudgetPage implements OnInit {
     });
   }
 
+  private loadCrew(): void {
+    this.api.users().subscribe({
+      next: (members) => this.crew.set(members),
+      error: () => this.crew.set([])
+    });
+  }
+
+  setLimit(event: Event): void {
+    event.preventDefault();
+    if (!this.canSetLimit() || this.settingLimit()) {
+      return;
+    }
+
+    const userId = this.limitUserId();
+    const amount = Number(this.limitAmount());
+    const member = this.crew().find((item) => item.id === userId);
+
+    this.settingLimit.set(true);
+    this.limitError.set(null);
+    this.limitNotice.set(null);
+
+    this.api.setBudgetLimit(userId, amount).subscribe({
+      next: () => {
+        this.settingLimit.set(false);
+        this.limitNotice.set(
+          `${member?.username ?? 'That account'}'s limit is now ${this.money(amount)} for the month, as a total.`
+        );
+        this.limitAmount.set('');
+        // If it was my own limit, the numbers above have to follow.
+        if (this.auth.userId() === userId) {
+          this.load();
+        }
+      },
+      error: (error: unknown) => {
+        this.settingLimit.set(false);
+        this.limitError.set(describeError(error));
+      }
+    });
+  }
+
   submitRequest(event: Event): void {
     event.preventDefault();
     if (!this.canSubmit() || this.submitting()) {
@@ -501,6 +599,7 @@ export class BudgetPage implements OnInit {
         this.loadMyRequests();
         if (this.canReview()) {
           this.loadPending();
+          this.loadCrew();
         }
       },
       error: (error: unknown) => {

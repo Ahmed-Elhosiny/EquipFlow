@@ -8,10 +8,12 @@ import {
   AnalyzeResponse,
   BudgetIncreaseRequest,
   BudgetSummary,
+  UserBudget,
   PagedWorkOrders,
   PendingBudgetIncrease,
   RunHistory,
   CreateWorkOrderBody,
+  DocumentChunk,
   DocumentSummary,
   Equipment,
   FleetWorkOrderQuery,
@@ -37,6 +39,16 @@ export class ApiService {
 
   documents(): Observable<DocumentSummary[]> {
     return this.http.get<DocumentSummary[]>(`${this.base}/api/documents`);
+  }
+
+  /** One document, as GET /api/documents/{id} returns it. */
+  document(id: string): Observable<DocumentSummary> {
+    return this.http.get<DocumentSummary>(`${this.base}/api/documents/${id}`);
+  }
+
+  /** A document's passages in the API's reading order. Empty while it is still being processed. */
+  documentChunks(id: string): Observable<DocumentChunk[]> {
+    return this.http.get<DocumentChunk[]>(`${this.base}/api/documents/${id}/chunks`);
   }
 
   /** Uploads one manual. Multipart form; the API accepts .pdf and .docx (manager only). */
@@ -129,6 +141,11 @@ export class ApiService {
   /** The caller's own run spend history (cost governor). */
   spend(): Observable<RunHistory[]> {
     return this.http.get<RunHistory[]>(`${this.base}/api/cost/spend`);
+  }
+
+  /** Manager or Supervisor: set one person's limit to an absolute amount. */
+  setBudgetLimit(userId: string, limitAmount: number): Observable<UserBudget> {
+    return this.http.put<UserBudget>(`${this.base}/api/budgets/${userId}`, { limitAmount });
   }
 
   // --- Allowance increase requests -----------------------------------------
