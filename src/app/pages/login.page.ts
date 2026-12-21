@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { describeError } from '../core/api.service';
+import { describeSignInError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 
 @Component({
@@ -170,7 +170,7 @@ export class LoginPage {
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        this.error.set(describeError(error));
+        this.error.set(describeSignInError(error));
       }
     });
   }
