@@ -186,6 +186,14 @@ export class ApiService {
     return this.http.post<CreatedUser>(`${this.base}/api/users`, body);
   }
 
+  /**
+   * Deletes a login. A manager may delete anyone's but their own; a supervisor may delete an
+   * engineer's or a technician's. The account leaves the crew list; its past work stays.
+   */
+  removeUser(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/users/${id}`);
+  }
+
   // --- Agentic workflow ---------------------------------------------------
 
   /**
@@ -220,6 +228,19 @@ export class ApiService {
   agentRun(runId: string): Observable<AgentRun> {
     return this.http.get<AgentRun>(`${this.base}/api/runs/${runId}`);
   }
+}
+
+/**
+ * The line the sign-in form shows. A 401 on the login call means the username and password did
+ * not match an account; it is a credential failure, not a session that ended. Every other failure
+ * falls through to describeError, so a real 401 elsewhere still reads as an expired session.
+ */
+export function describeSignInError(error: unknown): string {
+  if (error instanceof HttpErrorResponse && error.status === 401) {
+    return 'That username and password do not match an account. Check them and try again.';
+  }
+
+  return describeError(error);
 }
 
 /** Turns an HttpErrorResponse into one readable line for the UI. */
