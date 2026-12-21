@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, injec
 import { ActivatedRoute } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { formatDateTime, formatMoney, shortId } from '../core/format';
+import { formatDateTime, formatMoney, parseAmountInput, shortId } from '../core/format';
 import {
   AgentRun,
   BudgetIncreaseRequest,
+  CrewMember,
   BudgetSummary,
   PendingBudgetIncrease,
   RunHistory
@@ -66,7 +67,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
 
       @if (isSupervisor()) {
         <app-pending-budget-requests
-          [requests]="pending()"
+          [requests]="pendingRows()"
           [error]="pendingError()"
           [reviewError]="reviewError()"
           [notice]="reviewNotice()"
@@ -104,11 +105,25 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
           <div class="px-5 py-5">
             <div class="flex flex-wrap items-end justify-between gap-3">
               <p class="text-[13px] text-slate-400">
-                <span class="text-2xl font-semibold text-slate-100">{{ money(budget.available) }}</span>
-                <span class="ml-1.5 text-slate-500">left of {{ money(budget.totalBudget) }}</span>
+                @if (noAllowance()) {
+                  <span class="text-2xl font-semibold text-slate-100">No allowance</span>
+                  <span class="ml-1.5 text-slate-500">is set for this account</span>
+                } @else if (overLimit()) {
+                  <span class="text-2xl font-semibold text-rose-200">Nothing left</span>
+                  <span class="ml-1.5 text-slate-500">of {{ money(budget.totalBudget) }}</span>
+                } @else {
+                  <span class="text-2xl font-semibold text-slate-100">{{ money(budget.available) }}</span>
+                  <span class="ml-1.5 text-slate-500">left of {{ money(budget.totalBudget) }}</span>
+                }
               </p>
               <div class="text-right">
-                <p class="font-mono text-[11px] text-slate-500">{{ percentUsed() }}% used</p>
+                @if (noAllowance()) {
+                  <p class="font-mono text-[11px] text-slate-500">no limit to measure against</p>
+                } @else if (overLimit()) {
+                  <p class="font-mono text-[11px] text-rose-300">{{ money(overBy()) }} over the limit</p>
+                } @else {
+                  <p class="font-mono text-[11px] text-slate-500">{{ percentUsed() }}% used</p>
+                }
                 <p class="mt-1 text-[13px] text-slate-400">
                   Spent this month
                   <span class="ml-1 font-mono text-slate-100">{{ money(budget.consumed) }}</span>
@@ -138,8 +153,16 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
               </div>
               <div class="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-3">
                 <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Left</dt>
-                <dd class="mt-1 font-mono text-lg text-slate-100">{{ money(budget.available) }}</dd>
-                <p class="mt-0.5 text-[11px] text-slate-500">What the next run can spend.</p>
+                <dd class="mt-1 font-mono text-lg text-slate-100">{{ money(leftNow(budget.available)) }}</dd>
+                <p class="mt-0.5 text-[11px] text-slate-500">
+                  @if (noAllowance()) {
+                    No allowance to spend.
+                  } @else if (overLimit()) {
+                    Nothing left; the next run is refused.
+                  } @else {
+                    What the next run can spend.
+                  }
+                </p>
               </div>
             </dl>
 
@@ -174,9 +197,8 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
                 <label class="label" for="amount">How much more, in dollars</label>
                 <input
                   id="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
+                  type="text"
+                  inputmode="decimal"
                   class="input font-mono"
                   [value]="amount()"
                   (input)="amount.set(valueOf($event))"
@@ -249,7 +271,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
 
         @if (canApprove()) {
           <app-pending-budget-requests
-            [requests]="pending()"
+            [requests]="pendingRows()"
             [error]="pendingError()"
             [reviewError]="reviewError()"
             [notice]="reviewNotice()"
@@ -361,6 +383,8 @@ export class BudgetPage implements OnInit {
   readonly myRequests = signal<BudgetIncreaseRequest[]>([]);
   readonly myRequestsError = signal<string | null>(null);
   readonly pending = signal<PendingBudgetIncrease[]>([]);
+  /** The crew, only so a pending request can name its requester. The API sends an id alone. */
+  readonly crew = signal<CrewMember[]>([]);
   readonly pendingError = signal<string | null>(null);
   readonly busyRequest = signal<string | null>(null);
   readonly reviewError = signal<string | null>(null);
@@ -377,7 +401,28 @@ export class BudgetPage implements OnInit {
 
   readonly consumedPercent = computed(() => this.share(this.summary()?.consumed ?? 0));
   readonly reservedPercent = computed(() => this.share(this.summary()?.reserved ?? 0));
-  readonly percentUsed = computed(() => Math.round(this.consumedPercent() + this.reservedPercent()));
+  readonly percentUsed = computed(() =>
+    Math.min(100, Math.round(this.consumedPercent() + this.reservedPercent()))
+  );
+
+  /** A total of zero is not "0% used": there is no limit to measure anything against. */
+  readonly noAllowance = computed(() => (this.summary()?.totalBudget ?? 0) <= 0);
+
+  /** Spent and held together past the limit. The bar cannot show it, so the label says it. */
+  readonly overLimit = computed(() => {
+    const budget = this.summary();
+    return budget !== null && budget.totalBudget > 0 && budget.consumed + budget.reserved > budget.totalBudget;
+  });
+
+  /** A negative remainder is not "minus eight hundredths left": it is nothing left. */
+  leftNow(available: number): number {
+    return this.overLimit() || this.noAllowance() ? 0 : available;
+  }
+
+  readonly overBy = computed(() => {
+    const budget = this.summary();
+    return budget ? Math.max(0, budget.consumed + budget.reserved - budget.totalBudget) : 0;
+  });
 
   /** A supervisor does not run the AI, so there is no allowance of their own to show. */
   readonly isSupervisor = computed(() => this.auth.role() === 'Supervisor');
@@ -401,8 +446,16 @@ export class BudgetPage implements OnInit {
     return role === 'Supervisor' || role === 'Manager';
   });
 
+  /** Pending requests with a name attached, resolved against the crew list. */
+  readonly pendingRows = computed(() =>
+    this.pending().map((request) => ({
+      ...request,
+      username: request.username?.trim() || this.nameFor(request.userId)
+    }))
+  );
+
   readonly canSubmit = computed(() => {
-    const value = Number(this.amount());
+    const value = parseAmountInput(this.amount());
     return Number.isFinite(value) && value > 0 && this.reason().trim().length > 0;
   });
 
@@ -439,6 +492,7 @@ export class BudgetPage implements OnInit {
     // stop the page before it ever reached the list they are here for.
     if (this.isSupervisor()) {
       this.loading.set(false);
+      this.loadCrew();
       this.loadPending();
       return;
     }
@@ -452,6 +506,7 @@ export class BudgetPage implements OnInit {
         this.loadSpend();
         this.loadMyRequests();
         if (this.canApprove()) {
+          this.loadCrew();
           this.loadPending();
         }
       },
@@ -486,6 +541,18 @@ export class BudgetPage implements OnInit {
     });
   }
 
+  private nameFor(userId: string): string {
+    const member = this.crew().find((item) => item.id.toLowerCase() === userId.toLowerCase());
+    return member?.username ?? `user ${shortId(userId, 6)}`;
+  }
+
+  private loadCrew(): void {
+    this.api.users().subscribe({
+      next: (members) => this.crew.set(members),
+      error: () => this.crew.set([])
+    });
+  }
+
   private loadPending(): void {
     this.api.pendingBudgetRequests().subscribe({
       // The API refuses an increase request from a manager or a supervisor, so one of theirs
@@ -509,7 +576,7 @@ export class BudgetPage implements OnInit {
     this.formError.set(null);
     this.formNotice.set(null);
 
-    this.api.requestBudgetIncrease(Number(this.amount()), this.reason().trim()).subscribe({
+    this.api.requestBudgetIncrease(parseAmountInput(this.amount()), this.reason().trim()).subscribe({
       next: () => {
         this.submitting.set(false);
         this.formNotice.set('Sent. A supervisor has to approve it before the allowance changes.');
@@ -517,6 +584,7 @@ export class BudgetPage implements OnInit {
         this.reason.set('');
         this.loadMyRequests();
         if (this.canApprove()) {
+          this.loadCrew();
           this.loadPending();
         }
       },
