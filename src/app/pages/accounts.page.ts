@@ -124,7 +124,8 @@ interface ProblemDetail {
               <p class="text-sm font-semibold text-slate-100">{{ crewAvailable() ? 'The crew' : 'Created in this session' }}</p>
               <p class="text-[11px] text-slate-500">
                 @if (crewAvailable()) {
-                  Everyone with a login, ordered by username. Read-only: the API has no edit or delete route.
+                  Everyone with a login, ordered by username. A manager can delete any login but their own; a
+                  supervisor can delete an engineer's or a technician's.
                 } @else {
                   The API has no list endpoint yet, so this is what this browser created.
                 }
@@ -143,22 +144,82 @@ interface ProblemDetail {
             @if (crew().length === 0) {
               <p class="px-5 py-8 text-[13px] text-slate-500">No accounts exist yet.</p>
             } @else {
+              @if (removed(); as done) {
+                <p
+                  class="border-b border-slate-800/70 bg-emerald-500/10 px-5 py-2 text-[12px] text-emerald-100"
+                  role="status"
+                >
+                  {{ done }}
+                </p>
+              }
               <ul class="divide-y divide-slate-800/70">
                 @for (member of crew(); track member.id) {
-                  <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
-                    <p class="font-mono text-[13px] text-slate-100">{{ member.username }}</p>
-                    <span
-                      class="rounded-full border border-slate-700/70 bg-slate-950/50 px-2 py-0.5 text-[10px] font-medium text-slate-300"
-                      >{{ member.role }}</span
-                    >
-                    @if (member.username === auth.username()) {
-                      <span class="text-[11px] text-slate-500">you</span>
+                  <li class="px-5 py-3">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <p class="font-mono text-[13px] text-slate-100">{{ member.username }}</p>
+                      <span
+                        class="rounded-full border border-slate-700/70 bg-slate-950/50 px-2 py-0.5 text-[10px] font-medium text-slate-300"
+                        >{{ member.role }}</span
+                      >
+                      @if (member.username === auth.username()) {
+                        <span class="text-[11px] text-slate-500">you</span>
+                      }
+                      <div class="ml-auto flex items-center gap-2">
+                        <span
+                          class="text-[11px]"
+                          [class]="member.isActive ? 'text-emerald-300/80' : 'text-slate-500'"
+                          >{{ member.isActive ? 'Active' : 'Inactive' }}</span
+                        >
+                        @if (canRemove(member)) {
+                          <button
+                            type="button"
+                            class="btn-secondary h-7 px-2 py-0 text-[11px] text-rose-200"
+                            [attr.aria-label]="'Delete the login for ' + member.username"
+                            [disabled]="removingId() === member.id"
+                            (click)="armRemove(member)"
+                          >
+                            Delete
+                          </button>
+                        }
+                      </div>
+                    </div>
+
+                    @if (armedId() === member.id) {
+                      <div class="mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5">
+                        <p class="text-[12.5px] leading-relaxed text-rose-100">
+                          Delete the login for <span class="font-mono">{{ member.username }}</span>? They lose
+                          access immediately and cannot sign in again. Their past work stays attributed to them:
+                          the documents they added and the runs they started keep their name.
+                        </p>
+                        @if (removeError(); as failure) {
+                          @if (failure.id === member.id) {
+                            <p class="mt-1.5 text-[11.5px] text-rose-200" role="alert">{{ failure.message }}</p>
+                          }
+                        }
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            class="btn-secondary h-8 py-1 text-xs text-rose-100"
+                            [disabled]="removingId() === member.id"
+                            (click)="removeMember(member)"
+                          >
+                            @if (removingId() === member.id) {
+                              Deleting
+                            } @else {
+                              Delete the login
+                            }
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-secondary h-8 py-1 text-xs"
+                            [disabled]="removingId() === member.id"
+                            (click)="cancelRemove()"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
                     }
-                    <span
-                      class="ml-auto text-[11px]"
-                      [class]="member.isActive ? 'text-emerald-300/80' : 'text-slate-500'"
-                      >{{ member.isActive ? 'Active' : 'Inactive' }}</span
-                    >
                   </li>
                 }
               </ul>
@@ -205,6 +266,10 @@ export class AccountsPage {
   readonly rows = signal<CreatedRow[]>([]);
   readonly crew = signal<CrewMember[]>([]);
   readonly crewAvailable = signal(false);
+  readonly armedId = signal<string | null>(null);
+  readonly removingId = signal<string | null>(null);
+  readonly removeError = signal<{ id: string; message: string } | null>(null);
+  readonly removed = signal<string | null>(null);
 
   readonly isManager = computed(() => this.auth.role() === 'Manager');
 
@@ -222,6 +287,55 @@ export class AccountsPage {
       error: () => {
         this.crew.set([]);
         this.crewAvailable.set(false);
+      }
+    });
+  }
+
+  /**
+   * Who may delete a login: a manager anyone but themselves, a supervisor only engineers and
+   * technicians, and nobody their own row. The API enforces the same rule.
+   */
+  canRemove(member: CrewMember): boolean {
+    if (member.username === this.auth.username()) {
+      return false;
+    }
+    const role = this.auth.role();
+    if (role === 'Manager') {
+      return true;
+    }
+    if (role === 'Supervisor') {
+      return member.role === 'Engineer' || member.role === 'Technician';
+    }
+    return false;
+  }
+
+  armRemove(member: CrewMember): void {
+    this.removeError.set(null);
+    this.removed.set(null);
+    this.armedId.set(member.id);
+  }
+
+  cancelRemove(): void {
+    this.armedId.set(null);
+  }
+
+  removeMember(member: CrewMember): void {
+    if (this.removingId()) {
+      return;
+    }
+    this.removingId.set(member.id);
+    this.removeError.set(null);
+    this.api.removeUser(member.id).subscribe({
+      next: () => {
+        this.removingId.set(null);
+        this.armedId.set(null);
+        this.crew.update((members) => members.filter((row) => row.id !== member.id));
+        this.removed.set(`${member.username}'s login deleted. Their past work keeps their name.`);
+      },
+      error: (error: unknown) => {
+        this.removingId.set(null);
+        const problem = readProblem(error);
+        this.removeError.set({ id: member.id, message: problem.detail ?? describeError(error) });
       }
     });
   }
