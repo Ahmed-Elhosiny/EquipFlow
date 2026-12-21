@@ -68,7 +68,12 @@ const AGENT_LABELS: Record<string, string> = {
                 </li>
               } @empty {
                 <li class="text-[12px] leading-relaxed text-slate-500">
-                  No run log yet. The API writes the events once the whole run finishes.
+                  @if (logUnavailable()) {
+                    The API keeps no step log for this run: the spend record names the reservation, and the run log is
+                    written under a different id. The numbers beside it are the ones it recorded.
+                  } @else {
+                    No run log yet. The API writes the events once the whole run finishes.
+                  }
                 </li>
               }
             </ol>
@@ -162,6 +167,8 @@ export class RunDrawerComponent implements OnInit {
   readonly search = input<SearchTrace | null>(null);
   /** Cost of a single answer that has no agent run of its own (a manual search). */
   readonly answerCost = input<number | null>(null);
+  /** Set when the run's numbers came from the spend row because the API had no log for it. */
+  readonly logUnavailable = input(false);
 
   readonly budget = signal<BudgetSummary | null>(null);
 
@@ -176,9 +183,14 @@ export class RunDrawerComponent implements OnInit {
     }
   }
 
-  readonly headline = computed(() =>
-    this.mode() === 'run' ? 'Three agents, one recorded run' : 'Retrieval over the plant documentation'
-  );
+  readonly headline = computed(() => {
+    if (this.mode() !== 'run') {
+      return 'Retrieval over the plant documentation';
+    }
+    return this.logUnavailable()
+      ? 'The numbers the ledger recorded for this run'
+      : 'Three agents, one recorded run';
+  });
 
   readonly summaryRight = computed(() => {
     const cost = this.costValue();
