@@ -43,7 +43,11 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
             <h1 class="page-title mt-1">Your allowance</h1>
             <p class="page-sub max-w-2xl">
               The AI work you run is paid for out of a monthly allowance. This is what it has left, what each run cost,
-              and how to ask for more when it runs out.
+              @if (canRequest()) {
+                and how to ask for more when it runs out.
+              } @else {
+                and who can raise it when it runs out.
+              }
             </p>
           </div>
         }
@@ -150,7 +154,8 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
           </div>
         </section>
 
-        <!-- Asking for more -->
+        <!-- Asking for more: the people who cannot set a limit themselves -->
+        @if (canRequest()) {
         <section class="panel overflow-hidden" #requestSection>
           <div
             class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3"
@@ -158,7 +163,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
             <div>
               <p class="text-sm font-semibold text-slate-100">Ask for more allowance</p>
               <p class="mt-0.5 text-[11px] text-slate-500">
-                A manager or supervisor reviews it. The increase only lands when they approve it.
+                A supervisor reviews it. The increase only lands when they approve it.
               </p>
             </div>
           </div>
@@ -240,8 +245,9 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
             </div>
           </div>
         </section>
+        }
 
-        @if (canReview()) {
+        @if (canApprove()) {
           <app-pending-budget-requests
             [requests]="pending()"
             [error]="pendingError()"
@@ -370,10 +376,20 @@ export class BudgetPage implements OnInit {
   /** A supervisor does not run the AI, so there is no allowance of their own to show. */
   readonly isSupervisor = computed(() => this.auth.role() === 'Supervisor');
 
-  readonly canReview = computed(() => {
+  /**
+   * Who asks and who decides are different people, by construction.
+   *
+   * A technician or an engineer cannot set a limit, so they ask. A supervisor sets limits
+   * directly on the accounts screen and never needs to ask, so they are the ones who decide.
+   * A manager sets anyone's limit directly too, so they neither ask nor approve. Nobody can
+   * approve their own request.
+   */
+  readonly canRequest = computed(() => {
     const role = this.auth.role();
-    return role === 'Manager' || role === 'Supervisor';
+    return role === 'Technician' || role === 'Engineer';
   });
+
+  readonly canApprove = computed(() => this.auth.role() === 'Supervisor');
 
   readonly canSubmit = computed(() => {
     const value = Number(this.amount());
@@ -392,7 +408,7 @@ export class BudgetPage implements OnInit {
     this.load();
 
     // The refusal card sends people here with ?request=1, so the form is where they land.
-    if (this.route.snapshot.queryParamMap.get('request') === '1') {
+    if (this.canRequest() && this.route.snapshot.queryParamMap.get('request') === '1') {
       setTimeout(() => {
         const section = this.requestSection()?.nativeElement;
         section?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -425,7 +441,7 @@ export class BudgetPage implements OnInit {
         this.loading.set(false);
         this.loadSpend();
         this.loadMyRequests();
-        if (this.canReview()) {
+        if (this.canApprove()) {
           this.loadPending();
         }
       },
@@ -483,11 +499,11 @@ export class BudgetPage implements OnInit {
     this.api.requestBudgetIncrease(Number(this.amount()), this.reason().trim()).subscribe({
       next: () => {
         this.submitting.set(false);
-        this.formNotice.set('Sent. A manager or supervisor has to approve it before the allowance changes.');
+        this.formNotice.set('Sent. A supervisor has to approve it before the allowance changes.');
         this.amount.set('');
         this.reason.set('');
         this.loadMyRequests();
-        if (this.canReview()) {
+        if (this.canApprove()) {
           this.loadPending();
         }
       },
