@@ -245,6 +245,26 @@ import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component'
             </div>
           </section>
         } @else if (topResult(); as top) {
+          <!-- A short answer, when the API wrote one. Separate from the quote on purpose. -->
+          @if (summary(); as short) {
+            <section class="panel overflow-hidden">
+              <div class="flex items-center gap-2.5 border-b border-slate-800/80 bg-sky-500/5 px-5 py-3">
+                <span class="flex h-6 w-6 items-center justify-center rounded-md bg-sky-500/15 text-sky-300">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5">
+                    <path d="M4 6h16M4 11h12M4 16h8" stroke-linecap="round" />
+                  </svg>
+                </span>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-slate-100">In short</p>
+                  <p class="mt-0.5 text-[11px] text-slate-500">
+                    A summary of the passage below, not the passage itself. The quote and its page are the evidence.
+                  </p>
+                </div>
+              </div>
+              <p class="px-5 py-4 text-[13.5px] leading-relaxed text-slate-200">{{ short }}</p>
+            </section>
+          }
+
           <div class="grid items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
             <!-- Answer -->
             <section class="panel overflow-hidden">
@@ -422,6 +442,12 @@ export class AskPage implements OnInit {
   readonly uploaded = signal<string | null>(null);
 
   readonly canAddManuals = computed(() => this.auth.role() === 'Manager');
+
+  /** The API's short answer, or null when it wrote none. Never a placeholder. */
+  readonly summary = computed(() => {
+    const short = this.response()?.summary?.trim();
+    return short && short.length > 0 ? short : null;
+  });
 
   readonly topResult = computed<SearchResult | null>(() => {
     const result = this.response();
