@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild
+} from '@angular/core';
 import { ApiService } from '../core/api.service';
 import { AgentEvent, AgentRun, BudgetSummary } from '../core/models';
 import { formatDuration, formatMoney, formatTime, shortId } from '../core/format';
@@ -26,8 +39,44 @@ const AGENT_LABELS: Record<string, string> = {
 @Component({
   selector: 'app-run-drawer',
   standalone: true,
+  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'onEscape()' },
   template: `
+    @if (presentation() === 'modal') {
+      <div
+        class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm"
+        (click)="closed.emit()"
+      >
+        <div
+          class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl"
+          role="dialog"
+          aria-modal="true"
+          aria-label="The run record"
+          tabindex="-1"
+          #card
+          (click)="$event.stopPropagation()"
+        >
+          <div class="sticky top-0 flex items-start justify-between gap-3 border-b border-slate-800/80 bg-slate-900 px-5 py-3">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-slate-100">How this was made and what it cost</p>
+              <p class="mt-0.5 text-[11px] text-slate-500">{{ headline() }} · {{ summaryRight() }}</p>
+            </div>
+            <button
+              type="button"
+              class="btn-secondary h-8 shrink-0 px-2 py-1"
+              aria-label="Close the run record"
+              (click)="closed.emit()"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4">
+                <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+          <ng-container *ngTemplateOutlet="body" />
+        </div>
+      </div>
+    } @else {
     <details class="panel overflow-hidden" (toggle)="onToggle($event)">
       <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-3 transition hover:bg-slate-900/60">
         <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-800 text-amber-200">
@@ -43,6 +92,11 @@ const AGENT_LABELS: Record<string, string> = {
         <span class="shrink-0 text-slate-600">▾</span>
       </summary>
 
+      <ng-container *ngTemplateOutlet="body" />
+    </details>
+    }
+
+    <ng-template #body>
       <div class="grid gap-px border-t border-slate-800/80 bg-slate-800/60 md:grid-cols-2">
         <!-- How it was made -->
         <div class="bg-slate-900/40 px-5 py-4">
@@ -156,11 +210,20 @@ const AGENT_LABELS: Record<string, string> = {
           </p>
         </div>
       </div>
-    </details>
+    </ng-template>
   `
 })
-export class RunDrawerComponent implements OnInit {
+export class RunDrawerComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly card = viewChild<ElementRef<HTMLElement>>('card');
+  private previousOverflow: string | null = null;
+
+  /**
+   * inline is the drawer that opens under the answer; modal is the card that covers the page,
+   * which is how a run opens from the spend table.
+   */
+  readonly presentation = input<'inline' | 'modal'>('inline');
+  readonly closed = output<void>();
 
   readonly mode = input<'run' | 'search'>('run');
   readonly run = input<AgentRun | null>(null);
@@ -174,6 +237,26 @@ export class RunDrawerComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadBudget();
+
+    if (this.presentation() === 'modal') {
+      // The page behind the card must not scroll under it.
+      this.previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => this.card()?.nativeElement.focus(), 0);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.previousOverflow !== null) {
+      document.body.style.overflow = this.previousOverflow;
+      this.previousOverflow = null;
+    }
+  }
+
+  onEscape(): void {
+    if (this.presentation() === 'modal') {
+      this.closed.emit();
+    }
   }
 
   onToggle(event: Event): void {

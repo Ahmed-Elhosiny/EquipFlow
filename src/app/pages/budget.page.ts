@@ -325,7 +325,13 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
         </section>
 
         @if (openRun(); as run) {
-          <app-run-drawer mode="run" [run]="run" [logUnavailable]="runLogMissing()" />
+          <app-run-drawer
+            mode="run"
+            presentation="modal"
+            [run]="run"
+            [logUnavailable]="runLogMissing()"
+            (closed)="closeRun()"
+          />
         }
       }
       }
@@ -389,7 +395,11 @@ export class BudgetPage implements OnInit {
     return role === 'Technician' || role === 'Engineer';
   });
 
-  readonly canApprove = computed(() => this.auth.role() === 'Supervisor');
+  /** A supervisor and a manager both decide on other people's requests, never their own. */
+  readonly canApprove = computed(() => {
+    const role = this.auth.role();
+    return role === 'Supervisor' || role === 'Manager';
+  });
 
   readonly canSubmit = computed(() => {
     const value = Number(this.amount());
@@ -478,7 +488,10 @@ export class BudgetPage implements OnInit {
 
   private loadPending(): void {
     this.api.pendingBudgetRequests().subscribe({
-      next: (requests) => this.pending.set(requests),
+      // The API refuses an increase request from a manager or a supervisor, so one of theirs
+      // should not exist to filter. It is filtered anyway: the screen keeps its own rule
+      // rather than trusting the API to be the only thing that holds it.
+      next: (requests) => this.pending.set(requests.filter((request) => !this.isMine(request.userId))),
       error: (error: unknown) => {
         this.pending.set([]);
         this.pendingError.set(describeError(error));
@@ -541,6 +554,11 @@ export class BudgetPage implements OnInit {
     });
   }
 
+  closeRun(): void {
+    this.openRun.set(null);
+    this.runLogMissing.set(false);
+  }
+
   /**
    * A spend row names a reservation, not an agent run, so the run log behind it is usually
    * absent. The click still has to open something: the receipt the API did record.
@@ -565,6 +583,11 @@ export class BudgetPage implements OnInit {
         });
       }
     });
+  }
+
+  private isMine(userId: string): boolean {
+    const me = this.auth.userId();
+    return me !== null && userId.toLowerCase() === me.toLowerCase();
   }
 
   requestClass(status: string): string {
