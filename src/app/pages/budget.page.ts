@@ -6,7 +6,6 @@ import { formatDateTime, formatMoney, shortId } from '../core/format';
 import {
   AgentRun,
   BudgetIncreaseRequest,
-  CrewMember,
   BudgetSummary,
   PendingBudgetIncrease,
   RunHistory
@@ -242,64 +241,6 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
           </div>
         </section>
 
-        <!-- Setting someone's limit outright -->
-        @if (canReview()) {
-          <section class="panel overflow-hidden">
-            <div
-              class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3"
-            >
-              <div>
-                <p class="text-sm font-semibold text-slate-100">Set budget limit</p>
-                <p class="mt-0.5 text-[11px] text-slate-500">
-                  The number is that person's <span class="text-slate-300">new total</span> for the month, not an
-                  addition to it. Setting 0.01 leaves them one cent, which is how the refusal is reached on purpose.
-                </p>
-              </div>
-            </div>
-
-            <form class="grid gap-3 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_160px_auto]" (submit)="setLimit($event)">
-              <div>
-                <label class="label" for="limit-user">Person</label>
-                <select id="limit-user" class="input" [value]="limitUserId()" (change)="limitUserId.set(valueOf($event))">
-                  <option value="">Choose someone</option>
-                  @for (member of crew(); track member.id) {
-                    <option [value]="member.id">{{ member.username }} · {{ member.role }}</option>
-                  }
-                </select>
-              </div>
-              <div>
-                <label class="label" for="limit-amount">New limit, dollars</label>
-                <input
-                  id="limit-amount"
-                  class="input font-mono"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="0.01"
-                  [value]="limitAmount()"
-                  (input)="limitAmount.set(valueOf($event))"
-                />
-              </div>
-              <div class="flex items-end">
-                <button type="submit" class="btn-primary" [disabled]="settingLimit() || !canSetLimit()">
-                  @if (settingLimit()) {
-                    Setting
-                  } @else {
-                    Set budget limit
-                  }
-                </button>
-              </div>
-            </form>
-
-            @if (limitError()) {
-              <p class="border-t border-slate-800/70 px-5 py-3 text-[12.5px] text-rose-200">{{ limitError() }}</p>
-            }
-            @if (limitNotice()) {
-              <p class="border-t border-slate-800/70 px-5 py-3 text-[12.5px] text-emerald-200">{{ limitNotice() }}</p>
-            }
-          </section>
-        }
-
         @if (canReview()) {
           <app-pending-budget-requests
             [requests]="pending()"
@@ -378,7 +319,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
         </section>
 
         @if (openRun(); as run) {
-          <app-run-drawer mode="run" [run]="run" />
+          <app-run-drawer mode="run" [run]="run" [logUnavailable]="runLogMissing()" />
         }
       }
       }
@@ -402,6 +343,8 @@ export class BudgetPage implements OnInit {
   readonly spendError = signal<string | null>(null);
   readonly openRun = signal<AgentRun | null>(null);
   readonly runError = signal<string | null>(null);
+  /** True when the row's numbers opened but the API had no step log behind them. */
+  readonly runLogMissing = signal(false);
 
   readonly myRequests = signal<BudgetIncreaseRequest[]>([]);
   readonly myRequestsError = signal<string | null>(null);
@@ -410,13 +353,6 @@ export class BudgetPage implements OnInit {
   readonly busyRequest = signal<string | null>(null);
   readonly reviewError = signal<string | null>(null);
   readonly reviewNotice = signal<string | null>(null);
-
-  readonly crew = signal<CrewMember[]>([]);
-  readonly limitUserId = signal('');
-  readonly limitAmount = signal('');
-  readonly settingLimit = signal(false);
-  readonly limitError = signal<string | null>(null);
-  readonly limitNotice = signal<string | null>(null);
 
   readonly amount = signal('');
   readonly reason = signal('');
@@ -437,11 +373,6 @@ export class BudgetPage implements OnInit {
   readonly canReview = computed(() => {
     const role = this.auth.role();
     return role === 'Manager' || role === 'Supervisor';
-  });
-
-  readonly canSetLimit = computed(() => {
-    const amount = Number(this.limitAmount());
-    return this.limitUserId().length > 0 && Number.isFinite(amount) && amount >= 0;
   });
 
   readonly canSubmit = computed(() => {
@@ -496,7 +427,6 @@ export class BudgetPage implements OnInit {
         this.loadMyRequests();
         if (this.canReview()) {
           this.loadPending();
-          this.loadCrew();
         }
       },
       error: (error: unknown) => {
@@ -540,46 +470,6 @@ export class BudgetPage implements OnInit {
     });
   }
 
-  private loadCrew(): void {
-    this.api.users().subscribe({
-      next: (members) => this.crew.set(members),
-      error: () => this.crew.set([])
-    });
-  }
-
-  setLimit(event: Event): void {
-    event.preventDefault();
-    if (!this.canSetLimit() || this.settingLimit()) {
-      return;
-    }
-
-    const userId = this.limitUserId();
-    const amount = Number(this.limitAmount());
-    const member = this.crew().find((item) => item.id === userId);
-
-    this.settingLimit.set(true);
-    this.limitError.set(null);
-    this.limitNotice.set(null);
-
-    this.api.setBudgetLimit(userId, amount).subscribe({
-      next: () => {
-        this.settingLimit.set(false);
-        this.limitNotice.set(
-          `${member?.username ?? 'That account'}'s limit is now ${this.money(amount)} for the month, as a total.`
-        );
-        this.limitAmount.set('');
-        // If it was my own limit, the numbers above have to follow.
-        if (this.auth.userId() === userId) {
-          this.load();
-        }
-      },
-      error: (error: unknown) => {
-        this.settingLimit.set(false);
-        this.limitError.set(describeError(error));
-      }
-    });
-  }
-
   submitRequest(event: Event): void {
     event.preventDefault();
     if (!this.canSubmit() || this.submitting()) {
@@ -599,7 +489,6 @@ export class BudgetPage implements OnInit {
         this.loadMyRequests();
         if (this.canReview()) {
           this.loadPending();
-          this.loadCrew();
         }
       },
       error: (error: unknown) => {
@@ -636,13 +525,28 @@ export class BudgetPage implements OnInit {
     });
   }
 
+  /**
+   * A spend row names a reservation, not an agent run, so the run log behind it is usually
+   * absent. The click still has to open something: the receipt the API did record.
+   */
   openRunDetail(row: RunHistory): void {
     this.runError.set(null);
+    this.runLogMissing.set(false);
     this.api.agentRun(row.runId).subscribe({
-      next: (run) => this.openRun.set(run),
+      next: (run) => {
+        this.runLogMissing.set(false);
+        this.openRun.set(run);
+      },
       error: () => {
-        this.openRun.set(null);
-        this.runError.set('That run record could not be opened. It may have been removed.');
+        this.runLogMissing.set(true);
+        this.openRun.set({
+          correlationId: row.runId,
+          status: row.status,
+          startedAt: row.timestamp,
+          endedAt: null,
+          events: [],
+          totalCostUsd: row.actualCost
+        });
       }
     });
   }

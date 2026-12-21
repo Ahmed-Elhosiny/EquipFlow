@@ -46,6 +46,11 @@ export class ApiService {
     return this.http.get<DocumentSummary>(`${this.base}/api/documents/${id}`);
   }
 
+  /** Manager only: removes the document and its passages. */
+  deleteDocument(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/documents/${id}`);
+  }
+
   /** A document's passages in the API's reading order. Empty while it is still being processed. */
   documentChunks(id: string): Observable<DocumentChunk[]> {
     return this.http.get<DocumentChunk[]>(`${this.base}/api/documents/${id}/chunks`);

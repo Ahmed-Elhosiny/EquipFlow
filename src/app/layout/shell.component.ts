@@ -106,12 +106,6 @@ interface NavItem {
             <p class="truncate text-[11px] text-slate-500">{{ pageHint() }}</p>
           </div>
           <div class="ml-auto flex items-center gap-2">
-            <span
-              class="hidden items-center gap-2 rounded-full border border-slate-800 bg-slate-900/60 px-3 py-1.5 text-[11px] text-slate-400 sm:inline-flex"
-            >
-              <span class="h-1.5 w-1.5 rounded-full" [class]="auth.isAuthenticated() ? 'bg-emerald-400' : 'bg-rose-400'"></span>
-              {{ auth.isAuthenticated() ? 'Connected' : 'Signed out' }}
-            </span>
             <span class="rounded-full border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-[11px] font-medium text-slate-300">
               {{ auth.role() ?? '—' }}
             </span>
