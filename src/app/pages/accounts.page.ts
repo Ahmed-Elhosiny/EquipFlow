@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { AccountRole, CreatedUser, CrewMember, Role } from '../core/models';
+import { SetBudgetLimitComponent } from '../shared/set-budget-limit.component';
 
 interface CreatedRow extends CreatedUser {
   createdBy: string;
@@ -22,6 +23,7 @@ interface ProblemDetail {
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
+  imports: [SetBudgetLimitComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -183,6 +185,9 @@ interface ProblemDetail {
           }
         </section>
       </div>
+
+      <app-set-budget-limit />
+
     </div>
   `
 })

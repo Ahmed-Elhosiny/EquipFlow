@@ -199,8 +199,47 @@ import { DocumentChunk, DocumentSummary, DocumentType, Equipment } from '../core
                   {{ document.type || 'Unclassified' }} · {{ document.status || 'No status' }}
                 </p>
               </div>
-              <button type="button" class="btn-secondary h-8 py-1 text-xs" (click)="closeDetail()">Close</button>
+              <div class="flex shrink-0 items-center gap-2">
+                @if (canDelete()) {
+                  <button type="button" class="btn-secondary h-8 py-1 text-xs text-rose-200" (click)="armDelete()">
+                    Delete
+                  </button>
+                }
+                <button type="button" class="btn-secondary h-8 py-1 text-xs" (click)="closeDetail()">Close</button>
+              </div>
             </div>
+
+            @if (deleteArmed()) {
+              <div
+                class="flex flex-wrap items-center justify-between gap-3 border-b border-rose-500/30 bg-rose-500/10 px-5 py-3"
+              >
+                <p class="text-[12.5px] text-rose-100">
+                  Delete &ldquo;{{ document.title }}&rdquo; and its passages? The AI will no longer be able to cite it.
+                </p>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    class="btn-primary h-8 py-1 text-xs"
+                    [disabled]="deleting()"
+                    (click)="deleteDocument(document)"
+                  >
+                    @if (deleting()) {
+                      Deleting
+                    } @else {
+                      Delete for good
+                    }
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-secondary h-8 py-1 text-xs"
+                    [disabled]="deleting()"
+                    (click)="cancelDelete()"
+                  >
+                    Keep it
+                  </button>
+                </div>
+              </div>
+            }
 
             <dl class="grid gap-px bg-slate-800/60 sm:grid-cols-2 lg:grid-cols-4">
               @for (field of detailFields(document); track field.label) {
@@ -261,6 +300,12 @@ import { DocumentChunk, DocumentSummary, DocumentType, Equipment } from '../core
             </div>
           }
         </section>
+      }
+
+      @if (notice()) {
+        <p class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-200" role="status">
+          {{ notice() }}
+        </p>
       }
 
       @if (loading()) {
@@ -394,6 +439,9 @@ export class DocumentsPage implements OnInit {
   readonly detailLoading = signal(false);
   readonly detailError = signal<string | null>(null);
   readonly openId = signal<string | null>(null);
+  readonly deleting = signal(false);
+  readonly deleteArmed = signal(false);
+  readonly notice = signal<string | null>(null);
   readonly chunks = signal<DocumentChunk[]>([]);
   readonly chunksLoading = signal(false);
   readonly chunksError = signal<string | null>(null);
@@ -408,6 +456,9 @@ export class DocumentsPage implements OnInit {
   ];
 
   readonly canUpload = computed(() => this.auth.role() === 'Manager');
+
+  /** The API deletes documents for a manager only. */
+  readonly canDelete = computed(() => this.auth.role() === 'Manager');
 
   readonly rows = computed(() => {
     const needle = this.filter().trim().toLowerCase();
@@ -584,9 +635,41 @@ export class DocumentsPage implements OnInit {
     return chunk.page === null || chunk.page === undefined ? 'no page' : `page ${chunk.page}`;
   }
 
+  armDelete(): void {
+    this.deleteArmed.set(true);
+    this.notice.set(null);
+  }
+
+  cancelDelete(): void {
+    this.deleteArmed.set(false);
+  }
+
+  deleteDocument(document: DocumentSummary): void {
+    if (this.deleting()) {
+      return;
+    }
+
+    this.deleting.set(true);
+    this.api.deleteDocument(document.id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.deleteArmed.set(false);
+        this.closeDetail();
+        this.notice.set(`Deleted \u201c${document.title}\u201d. It can no longer be cited.`);
+        this.load();
+      },
+      error: (error: unknown) => {
+        this.deleting.set(false);
+        this.detailError.set(describeError(error));
+      }
+    });
+  }
+
   closeDetail(): void {
     this.detailOpen.set(false);
     this.openId.set(null);
+    this.deleteArmed.set(false);
+    this.deleting.set(false);
     this.detail.set(null);
     this.detailError.set(null);
     this.chunks.set([]);
