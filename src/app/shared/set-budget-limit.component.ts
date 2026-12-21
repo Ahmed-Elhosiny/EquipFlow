@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ApiService, describeError } from '../core/api.service';
-import { formatMoney } from '../core/format';
+import { formatMoney, parseAmountInput } from '../core/format';
 import { CrewMember } from '../core/models';
 
 /**
@@ -76,9 +76,8 @@ import { CrewMember } from '../core/models';
           <input
             id="limit-amount"
             class="input font-mono"
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
+            inputmode="decimal"
             placeholder="0.01"
             [value]="amount()"
             (input)="amount.set(valueOf($event))"
@@ -129,7 +128,7 @@ export class SetBudgetLimitComponent implements OnInit {
 
   readonly canSet = computed(() => {
     const member = this.picked();
-    const amount = Number(this.amount());
+    const amount = parseAmountInput(this.amount());
     return member !== null && Number.isFinite(amount) && amount >= 0;
   });
 
@@ -162,7 +161,7 @@ export class SetBudgetLimitComponent implements OnInit {
     this.error.set(null);
     this.notice.set(null);
 
-    this.api.setBudgetLimit(member.id, Number(this.amount())).subscribe({
+    this.api.setBudgetLimit(member.id, parseAmountInput(this.amount())).subscribe({
       next: (budget) => {
         this.saving.set(false);
         this.notice.set(
