@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../core/auth.service';
 import { formatMoney } from '../core/format';
 import { BudgetRefusal } from '../core/models';
 
@@ -51,16 +52,22 @@ import { BudgetRefusal } from '../core/models';
         <ul class="mt-2 space-y-1.5">
           <li class="flex items-start gap-2 text-sm text-rose-100/90">
             <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
-            Ask for more allowance from your own budget screen, and a manager or supervisor reviews it.
+            @if (canRequest()) {
+              Ask for more allowance from your own budget screen, and a supervisor reviews it.
+            } @else {
+              A supervisor can raise this allowance; you can also set a limit yourself from the accounts screen.
+            }
           </li>
           <li class="flex items-start gap-2 text-sm text-rose-100/90">
             <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
             Write the work order by hand from the work orders screen.
           </li>
         </ul>
-        <a routerLink="/budget" [queryParams]="{ request: 1 }" class="btn-primary mt-3 inline-flex h-8 py-1 text-xs">
-          Request more allowance
-        </a>
+        @if (canRequest()) {
+          <a routerLink="/budget" [queryParams]="{ request: 1 }" class="btn-primary mt-3 inline-flex h-8 py-1 text-xs">
+            Request more allowance
+          </a>
+        }
         <p class="mt-3 text-xs leading-relaxed text-rose-200/60">
           Nothing was drafted and no work order was created. The plant's monthly allowance is a hard stop, not a
           suggestion.
@@ -70,7 +77,15 @@ import { BudgetRefusal } from '../core/models';
   `
 })
 export class BudgetRefusalCardComponent {
+  private readonly auth = inject(AuthService);
+
   readonly refusal = input.required<BudgetRefusal>();
+
+  /** Only the roles that cannot set a limit themselves can ask for one. */
+  readonly canRequest = computed(() => {
+    const role = this.auth.role();
+    return role === 'Technician' || role === 'Engineer';
+  });
 
   readonly remaining = computed(() => formatMoney(this.refusal().remaining_budget_usd));
   readonly estimated = computed(() => formatMoney(this.refusal().estimated_cost_usd));
