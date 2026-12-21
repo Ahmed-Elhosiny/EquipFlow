@@ -85,6 +85,19 @@ export function formatRelative(iso: string | null | undefined): string {
   return formatter.format(Math.round(value), 'year');
 }
 
+/**
+ * Reads an amount the way a person types one.
+ *
+ * A number input silently drops "0,01", which is how a comma decimal is typed on an Arabic
+ * or European keyboard, and the field then submits nothing. The comma is read as the decimal
+ * separator it is.
+ */
+export function parseAmountInput(raw: string): number {
+  const cleaned = raw.replace(/\s/g, '').replace(',', '.');
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? value : Number.NaN;
+}
+
 export function formatMoney(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
