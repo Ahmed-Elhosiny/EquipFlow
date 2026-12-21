@@ -29,6 +29,13 @@ export interface SearchResponse {
   results: SearchResult[];
   isRefusal: boolean;
   refusalReason: string | null;
+  /**
+   * A short answer written from the retrieved passage, or null when there is none.
+   *
+   * Null is normal: the summary is skipped when the budget refuses it, and a refusal has no
+   * summary at all. The page must read the same either way, so nothing is reserved for it.
+   */
+  summary?: string | null;
 }
 
 export interface SafetyPrerequisite {
