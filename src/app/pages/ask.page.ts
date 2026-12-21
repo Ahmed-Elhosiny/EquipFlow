@@ -76,10 +76,10 @@ import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component'
             <button type="button" class="chip" (click)="askChip(question)">{{ question }}</button>
           }
         </div>
-        <p class="mt-2 text-[11px] leading-relaxed text-slate-600">
+        <!-- <p class="mt-2 text-[11px] leading-relaxed text-slate-600">
           The last question is deliberately outside the corpus: no K-501 exists in this plant, so the answer should be a
           refusal.
-        </p>
+        </p> -->
       </section>
 
       <!-- Add a manual -->
