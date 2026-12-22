@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { formatDateTime } from '../core/format';
@@ -411,6 +412,7 @@ import { DocumentChunk, DocumentSummary, DocumentType, Equipment } from '../core
 })
 export class DocumentsPage implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
 
   readonly documents = signal<DocumentSummary[]>([]);
@@ -517,8 +519,35 @@ export class DocumentsPage implements OnInit {
 
   private loadEquipment(): void {
     this.api.equipment().subscribe({
-      next: (items) => this.equipment.set(items),
+      next: (items) => {
+        this.equipment.set(items);
+        this.applyRequestedMachine(items);
+      },
       error: () => this.equipment.set([])
+    });
+  }
+
+  /**
+   * Arriving from the Machines page with ?machine=<tag> opens the upload form with that machine
+   * already chosen, so nobody has to pick it a second time.
+   */
+  private applyRequestedMachine(items: Equipment[]): void {
+    const tag = (this.route.snapshot.queryParamMap.get('machine') ?? '').trim().toLowerCase();
+    if (!tag || !this.canUpload()) {
+      return;
+    }
+    const match = items.find((item) => item.name.trim().toLowerCase() === tag);
+    if (!match) {
+      return;
+    }
+    this.uploadOpen.set(true);
+    this.setUploadEquipment(match.id);
+    // The options render with the form, so point the select at the machine once they exist.
+    setTimeout(() => {
+      const select = document.getElementById('document-equipment') as HTMLSelectElement | null;
+      if (select) {
+        select.value = match.id;
+      }
     });
   }
 

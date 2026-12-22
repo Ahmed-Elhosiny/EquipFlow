@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { Machine } from '../core/models';
@@ -12,6 +13,7 @@ import { Machine } from '../core/models';
 @Component({
   selector: 'app-machines-page',
   standalone: true,
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -19,8 +21,8 @@ import { Machine } from '../core/models';
         <p class="eyebrow">Machines</p>
         <h1 class="page-title mt-1">The plant's machines</h1>
         <p class="page-sub max-w-2xl">
-          Every machine the plant knows about, whether it came in with the documentation or someone registered it here.
-          A registered machine with no manual can be named in an answer, but there is nothing to quote for it yet.
+          Every machine the plant knows about. A machine with no manual can be named in an answer, but there is nothing
+          to quote for it yet.
         </p>
       </header>
 
@@ -49,25 +51,29 @@ import { Machine } from '../core/models';
           } @else {
             <ul class="divide-y divide-slate-800/70">
               @for (machine of machines(); track machine.tag) {
-                <li class="px-5 py-3">
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <p class="font-mono text-[13px] text-slate-100">{{ machine.tag }}</p>
+                <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
+                  <p class="font-mono text-[13px] text-slate-100">{{ machine.tag }}</p>
+                  @if (showName(machine)) {
                     <p class="text-[13px] text-slate-300">{{ machine.name }}</p>
-                    <span
-                      class="rounded-full border border-slate-700/70 bg-slate-950/50 px-2 py-0.5 text-[10px] font-medium text-slate-400"
-                      >{{ machine.source === 'registered' ? 'Registered here' : 'From the documentation' }}</span
-                    >
-                    <span class="ml-auto font-mono text-[11px] text-slate-500">
-                      {{ machine.documentCount }} {{ machine.documentCount === 1 ? 'document' : 'documents' }}
-                    </span>
-                  </div>
-                  <p class="mt-1 flex flex-wrap items-center gap-x-3 text-[11px] text-slate-500">
-                    <span>{{ machine.line || 'Plant-wide' }}</span>
-                    <span>{{ machine.type || 'No type given' }}</span>
+                  }
+                  @if (details(machine); as line) {
+                    <p class="text-[11px] text-slate-500">{{ line }}</p>
+                  }
+                  <span class="ml-auto flex items-center gap-2">
                     @if (waitingForManual(machine)) {
-                      <span class="text-amber-300/90">Waiting for its manual</span>
+                      <span class="text-[11px] text-amber-300/90">Waiting for its manual</span>
+                      <a
+                        class="btn-secondary h-7 px-2 py-0 text-[11px] text-amber-100"
+                        [routerLink]="['/documents']"
+                        [queryParams]="{ machine: machine.tag }"
+                        >Add manual</a
+                      >
+                    } @else {
+                      <span class="font-mono text-[11px] text-slate-500">
+                        {{ machine.documentCount }} {{ machine.documentCount === 1 ? 'document' : 'documents' }}
+                      </span>
                     }
-                  </p>
+                  </span>
                 </li>
               }
             </ul>
@@ -205,6 +211,19 @@ export class MachinesPage implements OnInit {
         this.error.set(describeError(failure));
       }
     });
+  }
+
+  /** The tag identifies the machine; the name appears only when it says something the tag does not. */
+  showName(machine: Machine): boolean {
+    return machine.name.trim() !== machine.tag.trim();
+  }
+
+  /** Line and type, when they are known, on the same line as the tag. */
+  details(machine: Machine): string {
+    return [machine.line, machine.type]
+      .map((part) => (part ?? '').trim())
+      .filter((part) => part.length > 0)
+      .join(' · ');
   }
 
   /** A registered machine with no documents is waiting for its manual, not missing. */
