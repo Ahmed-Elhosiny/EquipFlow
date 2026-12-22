@@ -165,12 +165,15 @@ export class ShellComponent {
       )
       .subscribe((event) => this.url.set(event.urlAfterRedirects));
 
-    if (this.auth.canApproveWorkOrder()) {
+    // The badge counts the caller's own queue, which the API routes: an Engineer's own submission
+    // waits on a Supervisor and is not in his count, and a Supervisor does not count what waits on
+    // an Engineer. A badge that counts something you cannot act on is worse than no badge.
+    if (this.auth.canDecideWorkOrders()) {
       this.api
-        .fleetWorkOrders({ status: 'PendingApproval', page: 1, pageSize: 1 })
+        .pendingApprovals()
         .pipe(takeUntilDestroyed())
         .subscribe({
-          next: (page) => this.pendingCount.set(page.totalCount),
+          next: (orders) => this.pendingCount.set(orders.length),
           error: () => this.pendingCount.set(0)
         });
     }
@@ -204,7 +207,7 @@ export class ShellComponent {
       items.push({
         path: '/work-orders',
         label: 'Work orders',
-        hint: this.auth.canApproveWorkOrder() ? 'Your queue, and every line' : 'Every order on the plant',
+        hint: this.auth.canDecideWorkOrders() ? 'Your queue, and every line' : 'Every order on the plant',
         badge: this.pendingCount(),
         icon: 'M7 3h7l4 4v14H7V3Zm7 1.5V8h3.5M9.5 12h6M9.5 15.5h6M9.5 8.5h2'
       });
