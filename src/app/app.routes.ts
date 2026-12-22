@@ -1,8 +1,10 @@
 import { Routes } from '@angular/router';
 import { authGuard, diagnoseGuard, roleGuard } from './core/auth.guard';
 
-const AI_ROLES = ['Technician', 'Engineer', 'Manager'] as const;
-const ACCOUNT_ROLES = ['Manager', 'Supervisor'] as const;
+const AI_ROLES = ['Technician', 'Engineer', 'Supervisor'] as const;
+const ACCOUNT_ROLES = ['Manager'] as const;
+const WORK_ORDER_ROLES = ['Technician', 'Engineer'] as const;
+const FLEET_ROLES = ['Supervisor'] as const;
 
 export const routes: Routes = [
   {
@@ -45,7 +47,7 @@ export const routes: Routes = [
       },
       {
         path: 'work-orders/new',
-        canActivate: [roleGuard([...AI_ROLES])],
+        canActivate: [roleGuard([...WORK_ORDER_ROLES])],
         loadComponent: () => import('./pages/work-order-create.page').then((module) => module.WorkOrderCreatePage)
       },
       {
@@ -55,7 +57,7 @@ export const routes: Routes = [
       },
       {
         path: 'fleet',
-        canActivate: [roleGuard(['Manager', 'Supervisor'])],
+        canActivate: [roleGuard([...FLEET_ROLES])],
         data: { mode: 'fleet' },
         loadComponent: () => import('./pages/fleet.page').then((module) => module.FleetPage)
       },
