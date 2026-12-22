@@ -8,6 +8,7 @@ import {
   AnalyzeResponse,
   BudgetIncreaseRequest,
   Conversation,
+  Machine,
   ConversationSummary,
   BudgetSummary,
   UserBudget,
@@ -194,6 +195,18 @@ export class ApiService {
    */
   removeUser(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/users/${id}`);
+  }
+
+  // --- Machines ------------------------------------------------------------
+
+  /** Every machine the plant knows about, with how many documents cover it. */
+  machines(): Observable<Machine[]> {
+    return this.http.get<Machine[]>(`${this.base}/api/machines`);
+  }
+
+  /** Adds a machine to the registry. Manager or supervisor only. */
+  registerMachine(body: { tag: string; name: string | null; line: string | null; type: string | null }): Observable<Machine> {
+    return this.http.post<Machine>(`${this.base}/api/machines`, body);
   }
 
   // --- Conversations -------------------------------------------------------
