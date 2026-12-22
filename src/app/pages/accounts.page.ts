@@ -17,7 +17,7 @@ interface ProblemDetail {
 }
 
 /**
- * Account creation. Manager and supervisor only: the API refuses everyone else,
+ * Account creation. The manager alone: the API refuses everyone else,
  * and the route guard keeps the screen out of their way.
  */
 @Component({
@@ -31,7 +31,7 @@ interface ProblemDetail {
         <p class="eyebrow">Accounts</p>
         <h1 class="page-title mt-1">Create a login</h1>
         <p class="page-sub max-w-2xl">
-          A new account gets the role you give it. Only a supervisor can create another supervisor.
+          A new account gets the role you give it, a supervisor included. Accounts belong to the manager.
         </p>
       </header>
 
@@ -124,8 +124,8 @@ interface ProblemDetail {
               <p class="text-sm font-semibold text-slate-100">{{ crewAvailable() ? 'The crew' : 'Created in this session' }}</p>
               <p class="text-[11px] text-slate-500">
                 @if (crewAvailable()) {
-                  Everyone with a login, ordered by username. A manager can delete any login but their own; a
-                  supervisor can delete an engineer's or a technician's.
+                  Everyone with a login, ordered by username. The manager can deactivate or delete any login
+                  but their own.
                 } @else {
                   The API has no list endpoint yet, so this is what this browser created.
                 }

@@ -59,7 +59,7 @@ const SAVED_DIAGNOSIS = 'diagnose.result';
           <h1 class="page-title mt-1">Diagnose a fault</h1>
           <p class="page-sub max-w-2xl">
             Describe what the machine is doing. Three agents search the manuals, plan the checks and the safety steps,
-            then draft a work order for a supervisor to approve.
+            then draft a work order for an engineer to approve.
           </p>
         </div>
         @if (workOrder(); as wo) {
@@ -68,7 +68,6 @@ const SAVED_DIAGNOSIS = 'diagnose.result';
       </header>
 
       <!-- Input: the whole product starts with one symptom -->
-      @if (!reviewMode()) {
         <section class="panel panel-pad">
           <form (submit)="startRun($event)" class="space-y-4">
             <div class="grid gap-4 lg:grid-cols-[1fr_14rem]">
@@ -126,10 +125,8 @@ const SAVED_DIAGNOSIS = 'diagnose.result';
             </div>
           </form>
         </section>
-      }
 
       <!-- The three agents -->
-      @if (!reviewMode()) {
         <section class="panel overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
             <div>
@@ -196,7 +193,6 @@ const SAVED_DIAGNOSIS = 'diagnose.result';
             </p>
           }
         </section>
-      }
 
       @if (refusal(); as blocked) {
         <app-budget-refusal-card [refusal]="blocked" />
@@ -499,11 +495,11 @@ const SAVED_DIAGNOSIS = 'diagnose.result';
                   <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/40 border-t-slate-900"></span>
                   Sending
                 } @else {
-                  Send for supervisor approval
+                  Send for approval
                 }
               </button>
               <p class="max-w-md text-[11px] leading-relaxed text-slate-500">
-                All mandatory safety steps are ticked. Only a supervisor can approve it.
+                All mandatory safety steps are ticked. An engineer approves it from the work order record.
               </p>
             } @else {
               <p class="text-[11px] leading-relaxed text-amber-200/80">
@@ -514,128 +510,7 @@ const SAVED_DIAGNOSIS = 'diagnose.result';
         </section>
       }
 
-      <!-- Waiting for the supervisor -->
-      @if (workOrder(); as wo) {
-        @if (wo.status === 'PendingApproval' && !isSupervisor()) {
-          <section class="panel overflow-hidden">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
-              <div>
-                <p class="text-sm font-semibold text-slate-100">Waiting for a supervisor</p>
-                <p class="text-[11px] text-slate-500">
-                  Submitted {{ when(wo.updatedAtUtc) }}. The person who raised it cannot approve it.
-                </p>
-              </div>
-              <app-status-badge [status]="wo.status" />
-            </div>
-            <div class="flex flex-wrap items-center gap-3 px-5 py-4">
-              <button type="button" class="btn-primary" (click)="auth.signOut()">
-                Sign out for the supervisor
-              </button>
-              <p class="max-w-md text-[11px] leading-relaxed text-slate-500">
-                The order is waiting in Approvals. Signing out returns to the login screen so a supervisor can sign in
-                with their own account; the API refuses approval from any other role.
-              </p>
-            </div>
-          </section>
-        }
 
-        <!-- The supervisor's decision -->
-        @if (isSupervisor()) {
-          <section class="panel overflow-hidden">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
-              <div>
-                <p class="text-sm font-semibold text-slate-100">Supervisor decision</p>
-                <p class="text-[11px] text-slate-500">Raised by {{ actor(wo.createdBy) }} · {{ wo.equipmentName }}</p>
-              </div>
-              <app-status-badge [status]="wo.status" />
-            </div>
-
-            <div class="panel-pad space-y-4">
-              <div>
-                <p class="text-base font-semibold text-slate-50">{{ wo.title }}</p>
-                <p class="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-slate-400">{{ wo.symptom }}</p>
-              </div>
-
-              <div class="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2.5">
-                <p class="text-[11px] uppercase tracking-wider text-slate-500">Safety steps on the record</p>
-                <ul class="mt-1.5 space-y-1">
-                  @for (item of wo.safetyPrerequisites; track item.id) {
-                    <li class="flex items-start gap-2 text-[12px]">
-                      <span class="mt-0.5 font-mono text-[11px]" [class]="item.completedAtUtc ? 'text-emerald-400' : 'text-slate-600'">
-                        {{ item.completedAtUtc ? '✓' : '○' }}
-                      </span>
-                      <span [class]="item.completedAtUtc ? 'text-slate-400' : 'text-slate-300'">{{ item.description }}</span>
-                      @if (item.isMandatory) {
-                        <span class="ml-auto shrink-0 text-[10px] uppercase tracking-wider text-rose-300/70">mandatory</span>
-                      }
-                    </li>
-                  }
-                </ul>
-              </div>
-
-              @if (wo.approvalActions.length > 0) {
-                <ul class="space-y-1 text-[11px] text-slate-500">
-                  @for (action of wo.approvalActions; track action.id) {
-                    <li>{{ action.actionType }} · {{ actor(action.actorUserId) }} · {{ when(action.occurredAtUtc) }}</li>
-                  }
-                </ul>
-              }
-
-              @if (wo.status === 'PendingApproval') {
-                <div>
-                  <label class="label" for="decision-comment">Comment for the record</label>
-                  <textarea
-                    id="decision-comment"
-                    rows="2"
-                    class="input resize-y"
-                    placeholder="Optional. Recorded against the decision."
-                    [value]="decisionComment()"
-                    (input)="decisionComment.set(valueOf($event))"
-                  ></textarea>
-                </div>
-
-                @if (showEdit()) {
-                  <div class="grid gap-3 rounded-lg border border-slate-800 bg-slate-950/40 p-3">
-                    <div>
-                      <label class="label" for="edit-title">Title</label>
-                      <input id="edit-title" class="input" type="text" [value]="editTitle()" (input)="editTitle.set(valueOf($event))" />
-                    </div>
-                    <div>
-                      <label class="label" for="edit-symptom">Symptom</label>
-                      <textarea id="edit-symptom" rows="3" class="input resize-y" [value]="editSymptom()" (input)="editSymptom.set(valueOf($event))"></textarea>
-                    </div>
-                  </div>
-                }
-
-                <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" class="btn-primary" [disabled]="deciding()" (click)="decide('approve')">
-                    {{ deciding() ? 'Saving…' : 'Approve' }}
-                  </button>
-                  <button type="button" class="btn-secondary" [disabled]="deciding()" (click)="toggleEdit()">
-                    {{ showEdit() ? 'Close the edit form' : 'Edit and approve' }}
-                  </button>
-                  @if (showEdit()) {
-                    <button type="button" class="btn-primary" [disabled]="deciding()" (click)="decide('edit-and-approve')">
-                      Save edits and approve
-                    </button>
-                  }
-                  <button type="button" class="btn-danger ml-auto" [disabled]="deciding()" (click)="decide('reject')">
-                    Return for changes
-                  </button>
-                </div>
-
-                @if (decisionError()) {
-                  <p class="text-[12px] text-rose-300" role="alert">{{ decisionError() }}</p>
-                }
-              } @else {
-                <div class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-[12.5px] text-emerald-100">
-                  {{ decisionSummary(wo) }}
-                </div>
-              }
-            </div>
-          </section>
-        }
-      }
 
       @if (run() || result()) {
         <app-run-drawer mode="run" [run]="run()" />
@@ -712,21 +587,10 @@ export class DiagnosePage implements OnInit, OnDestroy {
   readonly workOrder = signal<WorkOrder | null>(null);
   readonly creating = signal(false);
   readonly submitting = signal(false);
-  readonly deciding = signal(false);
-  readonly decisionError = signal<string | null>(null);
-  readonly decisionComment = signal('');
-  readonly showEdit = signal(false);
-  readonly editTitle = signal('');
-  readonly editSymptom = signal('');
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private subscription: Subscription | null = null;
   private passageSubscription: Subscription | null = null;
-
-  readonly isSupervisor = computed(() => this.auth.isSupervisor());
-
-  /** A supervisor opens the page with ?workOrder=<id>: no run, just the decision. */
-  readonly reviewMode = computed(() => this.isSupervisor() && this.workOrder() !== null && this.result() === null);
 
   readonly elapsedLabel = computed(() => {
     const seconds = Math.floor(this.elapsed() / 1000);
@@ -983,9 +847,6 @@ export class DiagnosePage implements OnInit, OnDestroy {
     this.providerDetail.set(null);
     this.error.set(null);
     this.workOrder.set(null);
-    this.decisionComment.set('');
-    this.showEdit.set(false);
-    this.decisionError.set(null);
     this.openPassages.set(new Set());
     this.passageSubscription?.unsubscribe();
     this.passageSubscription = null;
@@ -1088,62 +949,6 @@ export class DiagnosePage implements OnInit, OnDestroy {
         this.error.set(describeError(error));
       }
     });
-  }
-
-  toggleEdit(): void {
-    const order = this.workOrder();
-    if (!this.showEdit() && order) {
-      this.editTitle.set(order.title);
-      this.editSymptom.set(order.symptom);
-    }
-    this.showEdit.update((open) => !open);
-  }
-
-  decide(kind: 'approve' | 'reject' | 'edit-and-approve'): void {
-    const order = this.workOrder();
-    if (!order || this.deciding()) {
-      return;
-    }
-
-    const comment = this.decisionComment().trim() || null;
-    this.deciding.set(true);
-    this.decisionError.set(null);
-
-    const request =
-      kind === 'approve'
-        ? this.api.approveWorkOrder(order.id, comment)
-        : kind === 'reject'
-          ? this.api.rejectWorkOrder(order.id, comment)
-          : this.api.editAndApproveWorkOrder(order.id, {
-              comment,
-              title: this.editTitle().trim() || null,
-              symptom: this.editSymptom().trim() || null
-            });
-
-    request.subscribe({
-      next: () => {
-        this.deciding.set(false);
-        this.showEdit.set(false);
-        this.loadWorkOrder(order.id);
-      },
-      error: (error: unknown) => {
-        this.deciding.set(false);
-        this.decisionError.set(describeError(error));
-      }
-    });
-  }
-
-  decisionSummary(order: WorkOrder): string {
-    switch (order.status) {
-      case 'Approved':
-        return `Approved by ${this.actor(order.decisionBy)} at ${this.when(order.decisionAtUtc)}. Dispatch it from the work order record when the crew is ready.`;
-      case 'Rejected':
-        return `Returned for changes by ${this.actor(order.decisionBy)} at ${this.when(order.decisionAtUtc)}. The author can edit and submit it again.`;
-      case 'Dispatched':
-        return 'Approved and sent to the floor.';
-      default:
-        return 'No decision recorded yet.';
-    }
   }
 
   private addPrerequisites(

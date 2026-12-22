@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
+import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 
 interface NavItem {
@@ -9,6 +10,8 @@ interface NavItem {
   label: string;
   hint: string;
   icon: string;
+  /** A count worth interrupting for, such as work orders waiting on this person. */
+  badge?: number;
 }
 
 @Component({
@@ -56,7 +59,12 @@ interface NavItem {
                 <path [attr.d]="item.icon" />
               </svg>
               <span class="leading-tight">
-                <span class="block text-[13px] font-medium">{{ item.label }}</span>
+                <span class="flex items-center gap-1.5 text-[13px] font-medium">
+                  {{ item.label }}
+                  @if (item.badge) {
+                    <span class="rounded-full bg-amber-400/20 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">{{ item.badge }}</span>
+                  }
+                </span>
                 <span class="block text-[11px] text-slate-500 group-hover:text-slate-400">{{ item.hint }}</span>
               </span>
             </a>
@@ -120,7 +128,7 @@ interface NavItem {
               routerLinkActive="border-amber-400/50 bg-amber-400/10 text-amber-100"
               class="whitespace-nowrap rounded-lg border border-transparent px-2.5 py-1 text-xs text-slate-400"
             >
-              {{ item.label }}
+              {{ item.label }}@if (item.badge) {<span class="ml-1 font-mono text-[10px] text-amber-200">{{ item.badge }}</span>}
             </a>
           }
           <button
@@ -141,9 +149,13 @@ interface NavItem {
 })
 export class ShellComponent {
   readonly auth = inject(AuthService);
+  private readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
   private readonly url = signal(this.router.url);
+
+  /** How many orders are waiting on this person, so the queue cannot be missed from any page. */
+  readonly pendingCount = signal(0);
 
   constructor() {
     this.router.events
@@ -152,6 +164,16 @@ export class ShellComponent {
         takeUntilDestroyed()
       )
       .subscribe((event) => this.url.set(event.urlAfterRedirects));
+
+    if (this.auth.canApproveWorkOrder()) {
+      this.api
+        .fleetWorkOrders({ status: 'PendingApproval', page: 1, pageSize: 1 })
+        .pipe(takeUntilDestroyed())
+        .subscribe({
+          next: (page) => this.pendingCount.set(page.totalCount),
+          error: () => this.pendingCount.set(0)
+        });
+    }
   }
 
   readonly initials = computed(() => (this.auth.username() || '?').slice(0, 2).toUpperCase());
@@ -178,28 +200,13 @@ export class ShellComponent {
       });
     }
 
-    items.push({
-      path: '/work-orders',
-      label: this.auth.canApproveWorkOrder() ? 'Approvals' : 'Work orders',
-      hint: this.auth.canApproveWorkOrder() ? 'Pending your decision' : 'Submitted and approved work',
-      icon: 'M7 3h7l4 4v14H7V3Zm7 1.5V8h3.5M9.5 12h6M9.5 15.5h6M9.5 8.5h2'
-    });
-
-    if (this.auth.canApproveWorkOrder()) {
+    if (this.auth.canDiagnose() || this.auth.canRunCrew()) {
       items.push({
-        path: '/decisions',
-        label: 'My decisions',
-        hint: 'What you approved, rejected or cancelled',
-        icon: 'M9 12.5l2 2 4-4.5M5 5h14v14H5V5Z'
-      });
-    }
-
-    if (this.auth.isSupervisor()) {
-      items.push({
-        path: '/fleet',
-        label: 'Fleet work orders',
-        hint: 'Every order, filtered and paged',
-        icon: 'M4 6h16M4 12h16M4 18h10'
+        path: '/work-orders',
+        label: 'Work orders',
+        hint: this.auth.canApproveWorkOrder() ? 'Your queue, and every line' : 'Every order on the plant',
+        badge: this.pendingCount(),
+        icon: 'M7 3h7l4 4v14H7V3Zm7 1.5V8h3.5M9.5 12h6M9.5 15.5h6M9.5 8.5h2'
       });
     }
 
@@ -246,10 +253,8 @@ export class ShellComponent {
     if (url.startsWith('/accounts')) return 'Accounts';
     if (url.startsWith('/budget')) return this.auth.isManager() ? 'Allowance' : 'Your allowance';
     if (url.startsWith('/documents')) return 'The plant documents';
-    if (url.startsWith('/fleet')) return 'Every work order';
-    if (url.startsWith('/decisions')) return 'What you decided';
     if (url.startsWith('/machines')) return 'Machine';
-    if (url.startsWith('/work-orders')) return this.auth.canApproveWorkOrder() ? 'Pending approvals' : 'Work orders';
+    if (url.startsWith('/work-orders')) return 'Work orders';
     return 'EquipFlow';
   });
 

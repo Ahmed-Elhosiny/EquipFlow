@@ -4,6 +4,7 @@ import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { actorLabel, formatDateTime } from '../core/format';
 import { WorkOrder } from '../core/models';
+import { map } from 'rxjs/operators';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
 
 type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' | 'Dispatched';
@@ -21,11 +22,14 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
           <h1 class="page-title mt-1">{{ auth.canApproveWorkOrder() ? 'Waiting for your decision' : 'Work orders' }}</h1>
           <p class="page-sub max-w-2xl">
             @if (auth.canApproveWorkOrder()) {
-              Everything a technician, engineer or manager has submitted. Open one to approve, return for changes, or
-              send it to the floor. Approved work orders stay open on their detail page after you decide.
+              Everything the crew has submitted, with your queue as the default. Open one to approve it or send it
+              back, and use the filters to find a machine or a line.
+            } @else if (auth.canRunCrew()) {
+              Every order on the plant, from a draft to a dispatched repair. You decide what happens to an approved
+              one: dispatch it to the floor, or cancel it.
             } @else {
               A work order starts as a draft. Add the required safety steps and complete them before sending it for
-              approval. Only a supervisor can approve or send work to the floor.
+              approval. An engineer approves it and a supervisor sends it to the floor.
             }
           </p>
         </div>
@@ -52,12 +56,12 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
         <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{{ error() }}</div>
       }
 
-      @if (!auth.canApproveWorkOrder() && workOrders().length > 0) {
+      @if (workOrders().length > 0) {
         <div class="flex flex-wrap items-center gap-1.5">
           @for (filter of filters; track filter.key) {
             <button
               type="button"
-              (click)="activeFilter.set(filter.key)"
+              (click)="selectFilter(filter.key)"
               class="rounded-lg border px-3 py-1.5 text-xs font-medium transition"
               [class]="
                 activeFilter() === filter.key
@@ -66,9 +70,38 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
               "
             >
               {{ filter.label }}
-              <span class="ml-1 font-mono text-[10px] text-slate-500">{{ countFor(filter.key) }}</span>
+              @if (!canSeeFleet()) {
+                <span class="ml-1 font-mono text-[10px] text-slate-500">{{ countFor(filter.key) }}</span>
+              }
             </button>
           }
+        </div>
+      }
+
+      @if (canSeeFleet()) {
+        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
+          <label class="flex items-center gap-2 text-[12px] text-slate-400">
+            Whose
+            <select
+              class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[12px] text-slate-200"
+              [value]="scope()"
+              (change)="setScope($any($event.target).value)"
+            >
+              <option value="everyone">Everyone</option>
+              <option value="mine">Mine</option>
+            </select>
+          </label>
+          <label class="flex min-w-0 flex-1 items-center gap-2 text-[12px] text-slate-400">
+            Machine
+            <input
+              type="text"
+              class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[12px] text-slate-200"
+              placeholder="Tag, asset number or part of the name"
+              [value]="machine()"
+              (input)="setMachine($any($event.target).value)"
+            />
+          </label>
+          <button type="button" class="btn-secondary h-8 py-1 text-xs" (click)="load()" [disabled]="loading()">Apply</button>
         </div>
       }
 
@@ -90,11 +123,13 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
             </svg>
           </span>
           <p class="mt-4 text-sm font-medium text-slate-200">
-            {{ auth.canApproveWorkOrder() ? 'Nothing waiting for approval' : 'No work orders yet' }}
+            {{ emptyTitle() }}
           </p>
           <p class="mt-1 max-w-sm text-[13px] leading-relaxed text-slate-500">
             @if (auth.canApproveWorkOrder()) {
-              Submitted work orders appear here. A technician or engineer raises them from a diagnosis.
+              Nothing is waiting for your decision with these filters. Widen the status filter to see the rest.
+            } @else if (auth.canRunCrew()) {
+              Nothing matches these filters. Widen the status filter, or clear the machine.
             } @else {
               Create a work order to record a repair or inspection, or start a diagnosis to draft one.
             }
@@ -173,23 +208,64 @@ export class WorkOrdersPage implements OnInit {
   readonly workOrders = signal<WorkOrder[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
-  readonly activeFilter = signal<FilterKey>('all');
+
+  /** The engineer and the supervisor see every line; a technician sees what he raised. */
+  readonly canSeeFleet = computed(() => this.auth.canApproveWorkOrder() || this.auth.canRunCrew());
+
+  /**
+   * The engineer opens on his queue, because approving is the job. The supervisor opens on everything,
+   * because he runs the crew. A technician has one list, so the filter starts at all of it.
+   */
+  readonly activeFilter = signal<FilterKey>(this.auth.canApproveWorkOrder() ? 'PendingApproval' : 'all');
+  readonly scope = signal<'everyone' | 'mine'>('everyone');
+  readonly machine = signal('');
 
   readonly visibleOrders = computed(() => {
     const filter = this.activeFilter();
     const orders = this.workOrders();
+    if (this.canSeeFleet()) {
+      // The server already filtered, so what arrived is what is shown.
+      return orders;
+    }
     return filter === 'all' ? orders : orders.filter((order) => order.status === filter);
+  });
+
+  readonly emptyTitle = computed(() => {
+    if (this.activeFilter() !== 'all' || this.machine().length > 0 || this.scope() === 'mine') {
+      return 'Nothing matches these filters';
+    }
+    return this.auth.canApproveWorkOrder() ? 'Nothing waiting for approval' : 'No work orders yet';
   });
 
   ngOnInit(): void {
     this.load();
   }
 
+  setScope(value: string): void {
+    this.scope.set(value === 'mine' ? 'mine' : 'everyone');
+    this.load();
+  }
+
+  setMachine(value: string): void {
+    this.machine.set(value);
+  }
+
   load(): void {
     this.loading.set(true);
     this.error.set(null);
 
-    const request = this.auth.canApproveWorkOrder() ? this.api.pendingApprovals() : this.api.myWorkOrders();
+    const filter = this.activeFilter();
+    const request = this.canSeeFleet()
+      ? this.api
+          .fleetWorkOrders({
+            status: filter === 'all' ? undefined : filter,
+            createdBy: this.scope() === 'mine' ? 'me' : undefined,
+            equipment: this.machine().trim() || undefined,
+            page: 1,
+            pageSize: 100
+          })
+          .pipe(map((page) => page.items))
+      : this.api.myWorkOrders();
 
     request.subscribe({
       next: (orders) => {
@@ -201,6 +277,13 @@ export class WorkOrdersPage implements OnInit {
         this.error.set(describeError(error));
       }
     });
+  }
+
+  selectFilter(key: FilterKey): void {
+    this.activeFilter.set(key);
+    if (this.canSeeFleet()) {
+      this.load();
+    }
   }
 
   countFor(key: FilterKey): number {
