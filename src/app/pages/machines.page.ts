@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
@@ -87,10 +87,11 @@ import { Machine } from '../core/models';
               <div>
                 <label class="label" for="machine-tag">Tag</label>
                 <input
+                  #tagInput
                   id="machine-tag"
                   class="input font-mono"
                   type="text"
-                  placeholder="P-102"
+                  placeholder="e.g. P-102"
                   spellcheck="false"
                   [value]="tag()"
                   (input)="tag.set(valueOf($event)); clearField('tag')"
@@ -108,7 +109,7 @@ import { Machine } from '../core/models';
                   id="machine-name"
                   class="input"
                   type="text"
-                  placeholder="Centrifugal pump"
+                  placeholder="e.g. Centrifugal pump"
                   [value]="name()"
                   (input)="name.set(valueOf($event)); clearField('name')"
                 />
@@ -121,7 +122,7 @@ import { Machine } from '../core/models';
                     id="machine-line"
                     class="input"
                     type="text"
-                    placeholder="Line-2"
+                    placeholder="e.g. Line-2"
                     [value]="line()"
                     (input)="line.set(valueOf($event))"
                   />
@@ -132,7 +133,7 @@ import { Machine } from '../core/models';
                     id="machine-type"
                     class="input"
                     type="text"
-                    placeholder="Pump"
+                    placeholder="e.g. Pump"
                     [value]="type()"
                     (input)="type.set(valueOf($event))"
                   />
@@ -182,6 +183,9 @@ export class MachinesPage implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly fieldErrors = signal<Record<string, string>>({});
   readonly added = signal<string | null>(null);
+
+  /** Where the cursor goes after a machine is added, so the next one starts at the tag. */
+  private readonly tagInput = viewChild<ElementRef<HTMLInputElement>>('tagInput');
 
   /** Adding a machine is a manager or supervisor action; the API enforces it too. */
   readonly canRegister = computed(() => this.auth.role() === 'Manager' || this.auth.isSupervisor());
@@ -249,6 +253,7 @@ export class MachinesPage implements OnInit {
         this.name.set('');
         this.line.set('');
         this.type.set('');
+        this.tagInput()?.nativeElement.focus();
         this.load();
       },
       error: (failure: unknown) => {
