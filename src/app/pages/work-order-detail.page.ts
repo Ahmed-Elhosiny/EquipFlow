@@ -22,7 +22,7 @@ interface Step {
     <div class="space-y-5">
       <div>
         <a routerLink="/work-orders" class="inline-flex items-center gap-1.5 text-xs text-slate-500 transition hover:text-slate-300">
-          <span aria-hidden="true">←</span> {{ auth.isSupervisor() ? 'Approvals' : 'Work orders' }}
+          <span aria-hidden="true">←</span> {{ auth.canApproveWorkOrder() ? 'Approvals' : 'Work orders' }}
         </a>
 
         @if (loading()) {
@@ -440,9 +440,9 @@ export class WorkOrderDetailPage implements OnInit {
     return this.auth.canUseAi() && (status === 'Draft' || status === 'Rejected');
   });
 
-  readonly canReview = computed(() => this.auth.isSupervisor() && this.order()?.status === 'PendingApproval');
+  readonly canReview = computed(() => this.auth.canApproveWorkOrder() && this.order()?.status === 'PendingApproval');
 
-  readonly canDispatch = computed(() => this.auth.isSupervisor() && this.order()?.status === 'Approved');
+  readonly canDispatch = computed(() => this.auth.canRunCrew() && this.order()?.status === 'Approved');
 
   readonly canEditPrerequisites = computed(() => {
     const status = this.order()?.status;
@@ -496,11 +496,11 @@ export class WorkOrderDetailPage implements OnInit {
       return 'Cancelled. Nothing further can be done with this work order.';
     }
 
-    if (order.status === 'PendingApproval' && !this.auth.isSupervisor()) {
+    if (order.status === 'PendingApproval' && !this.auth.canApproveWorkOrder()) {
       return 'Waiting on a supervisor. A supervisor signs in to review it or send it to the floor.';
     }
 
-    if (order.status === 'Approved' && !this.auth.isSupervisor()) {
+    if (order.status === 'Approved' && !this.auth.canRunCrew()) {
       return 'Approved. A supervisor dispatches it from this page.';
     }
 
