@@ -22,7 +22,7 @@ interface Step {
     <div class="space-y-5">
       <div>
         <a routerLink="/work-orders" class="inline-flex items-center gap-1.5 text-xs text-slate-500 transition hover:text-slate-300">
-          <span aria-hidden="true">←</span> {{ auth.canApproveWorkOrder() ? 'Approvals' : 'Work orders' }}
+          <span aria-hidden="true">←</span> {{ auth.canDecideWorkOrders() ? 'Approvals' : 'Work orders' }}
         </a>
 
         @if (loading()) {
@@ -440,7 +440,9 @@ export class WorkOrderDetailPage implements OnInit {
     return this.auth.canUseAi() && (status === 'Draft' || status === 'Rejected');
   });
 
-  readonly canReview = computed(() => this.auth.canApproveWorkOrder() && this.order()?.status === 'PendingApproval');
+  readonly canReview = computed(
+    () => this.order()?.status === 'PendingApproval' && this.auth.decidesWorkOrder(this.order())
+  );
 
   readonly canDispatch = computed(() => this.auth.canRunCrew() && this.order()?.status === 'Approved');
 
@@ -496,8 +498,14 @@ export class WorkOrderDetailPage implements OnInit {
       return 'Cancelled. Nothing further can be done with this work order.';
     }
 
-    if (order.status === 'PendingApproval' && !this.auth.canApproveWorkOrder()) {
-      return 'Waiting on a supervisor. A supervisor signs in to review it or send it to the floor.';
+    if (order.status === 'PendingApproval' && !this.auth.decidesWorkOrder(order)) {
+      const me = this.auth.userId();
+      const mine = !!me && !!order.createdBy && me.toLowerCase() === order.createdBy.toLowerCase();
+      if (mine) {
+        return 'Waiting on the other approving role: nobody approves their own work order.';
+      }
+      const role = this.auth.decidingRoleFor(order.createdByRole);
+      return `Waiting on ${role === 'Supervisor' ? 'a supervisor' : 'an engineer'}.`;
     }
 
     if (order.status === 'Approved' && !this.auth.canRunCrew()) {
@@ -655,7 +663,13 @@ export class WorkOrderDetailPage implements OnInit {
       return;
     }
 
-    this.run('Submitting for approval', this.api.submitWorkOrder(this.workOrderId), () => 'Submitted. It is now waiting for a supervisor decision.');
+    // The sentence names the role the order is actually waiting on, which depends on who raised it.
+    const waitsOn = this.auth.decidingRoleFor(this.auth.role()) === 'Supervisor' ? 'a supervisor' : 'an engineer';
+    this.run(
+      'Submitting for approval',
+      this.api.submitWorkOrder(this.workOrderId),
+      () => `Submitted. It is now waiting for ${waitsOn} decision.`
+    );
   }
 
   approve(): void {

@@ -18,10 +18,10 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="eyebrow">{{ auth.canApproveWorkOrder() ? 'Approval queue' : 'Maintenance workflow' }}</p>
-          <h1 class="page-title mt-1">{{ auth.canApproveWorkOrder() ? 'Waiting for your decision' : 'Work orders' }}</h1>
+          <p class="eyebrow">{{ auth.canDecideWorkOrders() ? 'Approval queue' : 'Maintenance workflow' }}</p>
+          <h1 class="page-title mt-1">{{ auth.canDecideWorkOrders() ? 'Waiting for your decision' : 'Work orders' }}</h1>
           <p class="page-sub max-w-2xl">
-            @if (auth.canApproveWorkOrder()) {
+            @if (auth.canDecideWorkOrders()) {
               Everything the crew has submitted, with your queue as the default. Open one to approve it or send it
               back, and use the filters to find a machine or a line.
             } @else if (auth.canRunCrew()) {
@@ -202,13 +202,13 @@ export class WorkOrdersPage implements OnInit {
   readonly error = signal<string | null>(null);
 
   /** The engineer and the supervisor see every line; a technician sees what he raised. */
-  readonly canSeeFleet = computed(() => this.auth.canApproveWorkOrder() || this.auth.canRunCrew());
+  readonly canSeeFleet = computed(() => this.auth.canDecideWorkOrders() || this.auth.canRunCrew());
 
   /**
    * The engineer opens on his queue, because approving is the job. The supervisor opens on everything,
    * because he runs the crew. A technician has one list, so the filter starts at all of it.
    */
-  readonly activeFilter = signal<FilterKey>(this.auth.canApproveWorkOrder() ? 'PendingApproval' : 'all');
+  readonly activeFilter = signal<FilterKey>(this.auth.canDecideWorkOrders() ? 'PendingApproval' : 'all');
   readonly scope = signal<'everyone' | 'mine'>('everyone');
   readonly machine = signal('');
 
@@ -241,7 +241,7 @@ export class WorkOrdersPage implements OnInit {
     if (this.scope() === 'mine') {
       return 'Nothing of yours here';
     }
-    return this.auth.canApproveWorkOrder() ? 'Nothing waiting for your decision' : 'No work orders yet';
+    return this.auth.canDecideWorkOrders() ? 'Nothing waiting for your decision' : 'No work orders yet';
   });
 
   readonly emptyDetail = computed(() => {
@@ -258,7 +258,7 @@ export class WorkOrdersPage implements OnInit {
     if (this.scope() === 'mine') {
       return 'Nothing raised by you with these filters. Switch to Everyone to see the plant.';
     }
-    if (this.auth.canApproveWorkOrder()) {
+    if (this.auth.canDecideWorkOrders()) {
       return 'Nothing has been submitted for a decision yet.';
     }
     if (this.auth.canRunCrew()) {
@@ -294,6 +294,24 @@ export class WorkOrdersPage implements OnInit {
     this.error.set(null);
 
     const filter = this.activeFilter();
+
+    // The approval queue is routed, not a status filter: it is the orders waiting on this caller,
+    // which excludes their own and whatever waits on the other approving role. Reading it as
+    // "every PendingApproval row" would list work this person cannot act on.
+    if (this.canSeeFleet() && filter === 'PendingApproval' && this.auth.canDecideWorkOrders()) {
+      this.api.pendingApprovals().subscribe({
+        next: (orders) => {
+          this.workOrders.set(this.narrowQueue(orders));
+          this.loading.set(false);
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.error.set(describeError(error));
+        }
+      });
+      return;
+    }
+
     const request = this.canSeeFleet()
       ? this.api
           .fleetWorkOrders({
@@ -316,6 +334,22 @@ export class WorkOrdersPage implements OnInit {
         this.error.set(describeError(error));
       }
     });
+  }
+
+  /** The routed queue still answers to the machine box, and to nothing else: it is never "mine". */
+  private narrowQueue(orders: WorkOrder[]): WorkOrder[] {
+    if (this.scope() === 'mine') {
+      return [];
+    }
+    const machine = this.machine().trim().toLowerCase();
+    if (!machine) {
+      return orders;
+    }
+    return orders.filter(
+      (order) =>
+        (order.equipmentName ?? '').toLowerCase().includes(machine) ||
+        (order.equipmentAssetNumber ?? '').toLowerCase().includes(machine)
+    );
   }
 
   selectFilter(key: FilterKey): void {
