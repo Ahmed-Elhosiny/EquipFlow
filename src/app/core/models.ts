@@ -285,6 +285,10 @@ export interface CrewMember {
   username: string;
   role: string;
   isActive: boolean;
+  /** How many rows name the account. Zero means a hard delete would be allowed. */
+  attachedCount: number;
+  /** Whether the API would let this account be deleted right now. */
+  canBeDeleted: boolean;
 }
 
 export interface DocumentSummary {
