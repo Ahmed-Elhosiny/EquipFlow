@@ -44,6 +44,17 @@ export class AuthService {
     return role === 'Technician' || role === 'Engineer';
   });
 
+  /** Diagnose drafts the fix the crew carries out, so it is the crew's. The supervisor keeps Ask. */
+  readonly canDiagnose = computed(() => {
+    const role = this.role();
+    return role === 'Technician' || role === 'Engineer';
+  });
+
+  /** The engineer signs the work off; the supervisor decides what happens to it next. */
+  readonly canApproveWorkOrder = computed(() => this.role() === 'Engineer');
+
+  readonly canRunCrew = computed(() => this.role() === 'Supervisor');
+
   readonly isSupervisor = computed(() => this.role() === 'Supervisor');
 
   readonly isManager = computed(() => this.role() === 'Manager');
