@@ -160,14 +160,16 @@ export class ShellComponent {
   readonly navItems = computed<NavItem[]>(() => {
     const items: NavItem[] = [];
 
-    if (this.auth.canUseAi()) {
+    if (this.auth.canDiagnose()) {
       items.push({
         path: '/diagnose',
         label: 'Diagnose',
         hint: 'Three agents draft the fix',
         icon: 'M12 3v2.5M12 18.5V21M4.6 7.2l2.1 1.2M17.3 15.6l2.1 1.2M4.6 16.8l2.1-1.2M17.3 8.4l2.1-1.2M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z'
       });
+    }
 
+    if (this.auth.canUseAi()) {
       items.push({
         path: '/ask',
         label: 'Ask the manuals',
@@ -178,12 +180,12 @@ export class ShellComponent {
 
     items.push({
       path: '/work-orders',
-      label: this.auth.isSupervisor() ? 'Approvals' : 'Work orders',
-      hint: this.auth.isSupervisor() ? 'Pending your decision' : 'Submitted and approved work',
+      label: this.auth.canApproveWorkOrder() ? 'Approvals' : 'Work orders',
+      hint: this.auth.canApproveWorkOrder() ? 'Pending your decision' : 'Submitted and approved work',
       icon: 'M7 3h7l4 4v14H7V3Zm7 1.5V8h3.5M9.5 12h6M9.5 15.5h6M9.5 8.5h2'
     });
 
-    if (this.auth.isSupervisor()) {
+    if (this.auth.canApproveWorkOrder()) {
       items.push({
         path: '/decisions',
         label: 'My decisions',
@@ -247,7 +249,7 @@ export class ShellComponent {
     if (url.startsWith('/fleet')) return 'Every work order';
     if (url.startsWith('/decisions')) return 'What you decided';
     if (url.startsWith('/machines')) return 'Machine';
-    if (url.startsWith('/work-orders')) return this.auth.isSupervisor() ? 'Pending approvals' : 'Work orders';
+    if (url.startsWith('/work-orders')) return this.auth.canApproveWorkOrder() ? 'Pending approvals' : 'Work orders';
     return 'EquipFlow';
   });
 
