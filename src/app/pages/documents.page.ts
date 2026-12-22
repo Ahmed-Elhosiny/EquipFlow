@@ -3,7 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { formatDateTime } from '../core/format';
-import { DocumentChunk, DocumentSummary, DocumentType, Equipment } from '../core/models';
+import { DocumentSummary, DocumentType, Equipment } from '../core/models';
+import { DocumentReaderComponent } from '../shared/document-reader.component';
 
 /**
  * The corpus the AI answers from: what is in it, what kind of document each one is,
@@ -19,6 +20,7 @@ import { DocumentChunk, DocumentSummary, DocumentType, Equipment } from '../core
 @Component({
   selector: 'app-documents-page',
   standalone: true,
+  imports: [DocumentReaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -177,132 +179,6 @@ import { DocumentChunk, DocumentSummary, DocumentType, Equipment } from '../core
         </section>
       }
 
-      @if (detailOpen()) {
-        <section class="panel overflow-hidden" role="region" aria-label="The opened document">
-          @if (detailLoading()) {
-            <div class="panel-pad space-y-2" role="status" aria-busy="true">
-              <div class="skeleton h-4 w-1/3"></div>
-              <div class="skeleton h-3 w-1/2"></div>
-            </div>
-          } @else if (detailError()) {
-            <div class="flex items-start justify-between gap-3 px-5 py-4">
-              <p class="text-[13px] text-rose-200">{{ detailError() }}</p>
-              <button type="button" class="btn-secondary h-8 py-1 text-xs" (click)="closeDetail()">Close</button>
-            </div>
-          } @else if (detail(); as document) {
-            <div
-              class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3"
-            >
-              <div class="min-w-0">
-                <p class="eyebrow">Opened document</p>
-                <p class="mt-1 text-sm font-semibold text-slate-100">{{ document.title }}</p>
-                <p class="mt-0.5 text-[11px] text-slate-500">
-                  {{ document.type || 'Unclassified' }} · {{ document.status || 'No status' }}
-                </p>
-              </div>
-              <div class="flex shrink-0 items-center gap-2">
-                @if (canDelete()) {
-                  <button type="button" class="btn-secondary h-8 py-1 text-xs text-rose-200" (click)="armDelete()">
-                    Delete
-                  </button>
-                }
-                <button type="button" class="btn-secondary h-8 py-1 text-xs" (click)="closeDetail()">Close</button>
-              </div>
-            </div>
-
-            @if (deleteArmed()) {
-              <div
-                class="flex flex-wrap items-center justify-between gap-3 border-b border-rose-500/30 bg-rose-500/10 px-5 py-3"
-              >
-                <p class="text-[12.5px] text-rose-100">
-                  Delete &ldquo;{{ document.title }}&rdquo; and its passages? The AI will no longer be able to cite it.
-                </p>
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    class="btn-primary h-8 py-1 text-xs"
-                    [disabled]="deleting()"
-                    (click)="deleteDocument(document)"
-                  >
-                    @if (deleting()) {
-                      Deleting
-                    } @else {
-                      Delete for good
-                    }
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-secondary h-8 py-1 text-xs"
-                    [disabled]="deleting()"
-                    (click)="cancelDelete()"
-                  >
-                    Keep it
-                  </button>
-                </div>
-              </div>
-            }
-
-            <dl class="grid gap-px bg-slate-800/60 sm:grid-cols-2 lg:grid-cols-4">
-              @for (field of detailFields(document); track field.label) {
-                <div class="bg-slate-900/40 px-5 py-3">
-                  <dt class="text-[11px] uppercase tracking-[0.14em] text-slate-500">{{ field.label }}</dt>
-                  <dd class="mt-1 font-mono text-[12.5px] text-slate-200">{{ field.value }}</dd>
-                </div>
-              }
-            </dl>
-
-            <!-- The passages, in the order the API returns them -->
-            <div class="border-t border-slate-800/80">
-              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
-                <div>
-                  <p class="text-sm font-semibold text-slate-100">What this document says</p>
-                  <p class="mt-0.5 text-[11px] text-slate-500">
-                    The passages the AI can quote, in the order the API reads them. A citation's section and page point
-                    at one of these.
-                  </p>
-                </div>
-                @if (chunks().length > 0) {
-                  <p class="font-mono text-[11px] text-slate-500">{{ chunks().length }} passages</p>
-                }
-              </div>
-
-              @if (chunksLoading()) {
-                <div class="space-y-2 px-5 py-4" role="status" aria-busy="true" aria-label="Loading the passages">
-                  <div class="skeleton h-3 w-1/4"></div>
-                  <div class="skeleton h-3 w-2/3"></div>
-                  <div class="skeleton h-3 w-1/2"></div>
-                </div>
-              } @else if (chunksError()) {
-                <p class="px-5 py-4 text-[13px] text-rose-200">{{ chunksError() }}</p>
-              } @else if (chunks().length === 0) {
-                <p class="px-5 py-5 text-[13px] leading-relaxed text-slate-500">
-                  No passages yet. A document that is still being processed has none, and it can be opened again once it
-                  is indexed.
-                </p>
-              } @else {
-                <ol class="max-h-[32rem] divide-y divide-slate-800/70 overflow-y-auto">
-                  @for (chunk of chunks(); track chunk.id) {
-                    <li class="px-5 py-4">
-                      <div class="flex flex-wrap items-baseline gap-2.5">
-                        <p class="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                          {{ chunk.section || 'No section recorded' }}
-                        </p>
-                        <p class="rounded border border-slate-800 bg-slate-950/60 px-1.5 py-0.5 font-mono text-[10.5px] text-slate-500">
-                          {{ pageLabel(chunk) }}
-                        </p>
-                      </div>
-                      <p class="mt-2 max-w-3xl whitespace-pre-line text-[13px] leading-7 text-slate-300">
-                        {{ chunk.content }}
-                      </p>
-                    </li>
-                  }
-                </ol>
-              }
-            </div>
-          }
-        </section>
-      }
-
       @if (notice()) {
         <p class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-200" role="status">
           {{ notice() }}
@@ -395,6 +271,17 @@ import { DocumentChunk, DocumentSummary, DocumentType, Equipment } from '../core
                       <td class="px-3 py-3 font-mono text-[12px] text-slate-400">{{ document.version || '—' }}</td>
                       <td class="px-5 py-3 text-slate-400">{{ when(document.createdAt) }}</td>
                     </tr>
+                    @if (document.id === openId()) {
+                      <tr>
+                        <td colspan="7" class="bg-slate-950/40 px-3 py-3">
+                          <app-document-reader
+                            [documentId]="document.id"
+                            (closed)="closeDetail()"
+                            (deleted)="onDeleted($event)"
+                          />
+                        </td>
+                      </tr>
+                    }
                   }
                 </tbody>
               </table>
@@ -435,18 +322,9 @@ export class DocumentsPage implements OnInit {
   readonly uploaded = signal<string | null>(null);
   readonly addedId = signal<string | null>(null);
 
-  // The document a click opens, fetched from the single-document endpoint.
-  readonly detail = signal<DocumentSummary | null>(null);
-  readonly detailOpen = signal(false);
-  readonly detailLoading = signal(false);
-  readonly detailError = signal<string | null>(null);
+  /** The document a click opens. The reader under the row owns the read itself. */
   readonly openId = signal<string | null>(null);
-  readonly deleting = signal(false);
-  readonly deleteArmed = signal(false);
   readonly notice = signal<string | null>(null);
-  readonly chunks = signal<DocumentChunk[]>([]);
-  readonly chunksLoading = signal(false);
-  readonly chunksError = signal<string | null>(null);
 
   readonly documentTypes: DocumentType[] = [
     'EquipmentManual',
@@ -459,8 +337,6 @@ export class DocumentsPage implements OnInit {
 
   readonly canUpload = computed(() => this.auth.role() === 'Supervisor');
 
-  /** The API deletes documents for a manager only. */
-  readonly canDelete = computed(() => this.auth.role() === 'Supervisor');
 
   readonly rows = computed(() => {
     const needle = this.filter().trim().toLowerCase();
@@ -625,98 +501,21 @@ export class DocumentsPage implements OnInit {
   }
 
   openDocument(document: DocumentSummary): void {
-    this.detailOpen.set(true);
-    this.openId.set(document.id);
-    this.detail.set(null);
-    this.detailError.set(null);
-    this.detailLoading.set(true);
-
-    this.api.document(document.id).subscribe({
-      next: (loaded) => {
-        this.detail.set(loaded);
-        this.detailLoading.set(false);
-      },
-      error: (error: unknown) => {
-        this.detailLoading.set(false);
-        this.detailError.set(describeError(error));
-      }
-    });
-
-    // The passages come from their own read, in the API's order. No sort here: page then
-    // section is the reading order, and sorting on the client would undo it.
-    this.chunks.set([]);
-    this.chunksError.set(null);
-    this.chunksLoading.set(true);
-    this.api.documentChunks(document.id).subscribe({
-      next: (chunks) => {
-        this.chunks.set(chunks);
-        this.chunksLoading.set(false);
-      },
-      error: (error: unknown) => {
-        this.chunksLoading.set(false);
-        this.chunksError.set(describeError(error));
-      }
-    });
-  }
-
-  /** A DOCX has no pagination, so page is null there; say that rather than leave the slot empty. */
-  pageLabel(chunk: DocumentChunk): string {
-    return chunk.page === null || chunk.page === undefined ? 'no page' : `page ${chunk.page}`;
-  }
-
-  armDelete(): void {
-    this.deleteArmed.set(true);
+    // Clicking the open row closes it, so the same click never has to be undone elsewhere.
+    this.openId.set(this.openId() === document.id ? null : document.id);
     this.notice.set(null);
   }
 
-  cancelDelete(): void {
-    this.deleteArmed.set(false);
-  }
-
-  deleteDocument(document: DocumentSummary): void {
-    if (this.deleting()) {
-      return;
-    }
-
-    this.deleting.set(true);
-    this.api.deleteDocument(document.id).subscribe({
-      next: () => {
-        this.deleting.set(false);
-        this.deleteArmed.set(false);
-        this.closeDetail();
-        this.notice.set(`Deleted \u201c${document.title}\u201d. It can no longer be cited.`);
-        this.load();
-      },
-      error: (error: unknown) => {
-        this.deleting.set(false);
-        this.detailError.set(describeError(error));
-      }
-    });
-  }
-
+  /** The reader closed itself; the page only has to forget which row was open. */
   closeDetail(): void {
-    this.detailOpen.set(false);
     this.openId.set(null);
-    this.deleteArmed.set(false);
-    this.deleting.set(false);
-    this.detail.set(null);
-    this.detailError.set(null);
-    this.chunks.set([]);
-    this.chunksError.set(null);
-    this.chunksLoading.set(false);
   }
 
-  detailFields(document: DocumentSummary): Array<{ label: string; value: string }> {
-    return [
-      { label: 'Machine', value: this.machineOf(document) },
-      { label: 'Line', value: document.productionLine || '—' },
-      { label: 'Section', value: document.section || '—' },
-      { label: 'Revision', value: document.version || '—' },
-      { label: 'Source', value: document.source || '—' },
-      { label: 'Format', value: document.format || '—' },
-      { label: 'Added', value: this.when(document.createdAt) },
-      { label: 'Document id', value: document.id }
-    ];
+  /** After a delete the row is gone, so the page closes the reader and says what happened. */
+  onDeleted(document: DocumentSummary): void {
+    this.openId.set(null);
+    this.notice.set(`Deleted \u201c${document.title}\u201d. It can no longer be cited.`);
+    this.load();
   }
 
   /** The machine the document is filed under. Null when it is plant-wide, and the cell says so. */
