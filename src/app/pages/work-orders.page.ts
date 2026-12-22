@@ -17,10 +17,10 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="eyebrow">{{ auth.isSupervisor() ? 'Supervisor queue' : 'Maintenance workflow' }}</p>
-          <h1 class="page-title mt-1">{{ auth.isSupervisor() ? 'Waiting for your decision' : 'Work orders' }}</h1>
+          <p class="eyebrow">{{ auth.canApproveWorkOrder() ? 'Approval queue' : 'Maintenance workflow' }}</p>
+          <h1 class="page-title mt-1">{{ auth.canApproveWorkOrder() ? 'Waiting for your decision' : 'Work orders' }}</h1>
           <p class="page-sub max-w-2xl">
-            @if (auth.isSupervisor()) {
+            @if (auth.canApproveWorkOrder()) {
               Everything a technician, engineer or manager has submitted. Open one to approve, return for changes, or
               send it to the floor. Approved work orders stay open on their detail page after you decide.
             } @else {
@@ -52,7 +52,7 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
         <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{{ error() }}</div>
       }
 
-      @if (!auth.isSupervisor() && workOrders().length > 0) {
+      @if (!auth.canApproveWorkOrder() && workOrders().length > 0) {
         <div class="flex flex-wrap items-center gap-1.5">
           @for (filter of filters; track filter.key) {
             <button
@@ -90,10 +90,10 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
             </svg>
           </span>
           <p class="mt-4 text-sm font-medium text-slate-200">
-            {{ auth.isSupervisor() ? 'Nothing waiting for approval' : 'No work orders yet' }}
+            {{ auth.canApproveWorkOrder() ? 'Nothing waiting for approval' : 'No work orders yet' }}
           </p>
           <p class="mt-1 max-w-sm text-[13px] leading-relaxed text-slate-500">
-            @if (auth.isSupervisor()) {
+            @if (auth.canApproveWorkOrder()) {
               Submitted work orders appear here. A technician or engineer raises them from a diagnosis.
             } @else {
               Create a work order to record a repair or inspection, or start a diagnosis to draft one.
@@ -189,7 +189,7 @@ export class WorkOrdersPage implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
-    const request = this.auth.isSupervisor() ? this.api.pendingApprovals() : this.api.myWorkOrders();
+    const request = this.auth.canApproveWorkOrder() ? this.api.pendingApprovals() : this.api.myWorkOrders();
 
     request.subscribe({
       next: (orders) => {
