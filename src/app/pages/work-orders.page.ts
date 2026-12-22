@@ -56,8 +56,7 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
         <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{{ error() }}</div>
       }
 
-      @if (workOrders().length > 0) {
-        <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
           @for (filter of filters; track filter.key) {
             <button
               type="button"
@@ -75,8 +74,7 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
               }
             </button>
           }
-        </div>
-      }
+      </div>
 
       @if (canSeeFleet()) {
         <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3">
@@ -126,15 +124,9 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
             {{ emptyTitle() }}
           </p>
           <p class="mt-1 max-w-sm text-[13px] leading-relaxed text-slate-500">
-            @if (auth.canApproveWorkOrder()) {
-              Nothing is waiting for your decision with these filters. Widen the status filter to see the rest.
-            } @else if (auth.canRunCrew()) {
-              Nothing matches these filters. Widen the status filter, or clear the machine.
-            } @else {
-              Create a work order to record a repair or inspection, or start a diagnosis to draft one.
-            }
+            {{ emptyDetail() }}
           </p>
-          @if (auth.canUseAi()) {
+          @if (auth.canUseAi() && showsCreateActions()) {
             <div class="mt-5 flex gap-2">
               @if (auth.canRaiseWorkOrder()) {
                 <a routerLink="/work-orders/new" class="btn-secondary">Create manually</a>
@@ -230,12 +222,59 @@ export class WorkOrdersPage implements OnInit {
     return filter === 'all' ? orders : orders.filter((order) => order.status === filter);
   });
 
+  /**
+   * The empty state belongs to the filter that produced it. "Nothing is waiting for your decision" is
+   * the approval queue's sentence and is wrong under the Draft tab, where the true answer is that no
+   * draft of yours exists, not that nobody submitted anything.
+   */
   readonly emptyTitle = computed(() => {
-    if (this.activeFilter() !== 'all' || this.machine().length > 0 || this.scope() === 'mine') {
-      return 'Nothing matches these filters';
+    const filter = this.activeFilter();
+    if (filter === 'Draft') {
+      return 'No drafts of yours';
     }
-    return this.auth.canApproveWorkOrder() ? 'Nothing waiting for approval' : 'No work orders yet';
+    if (this.machine().trim().length > 0) {
+      return 'Nothing matches that machine';
+    }
+    if (filter !== 'all') {
+      return `No ${this.labelFor(filter).toLowerCase()} orders`;
+    }
+    if (this.scope() === 'mine') {
+      return 'Nothing of yours here';
+    }
+    return this.auth.canApproveWorkOrder() ? 'Nothing waiting for your decision' : 'No work orders yet';
   });
+
+  readonly emptyDetail = computed(() => {
+    const machine = this.machine().trim();
+    if (machine.length > 0) {
+      return `No order on "${machine}" with these filters. Clear the machine to see the rest.`;
+    }
+    if (this.activeFilter() === 'Draft') {
+      return 'A draft belongs to the person writing it until it is submitted, so only your own appear here. Widen the status filter to see the rest.';
+    }
+    if (this.activeFilter() !== 'all') {
+      return 'No order is in this state with these filters. Widen the status filter to see the rest.';
+    }
+    if (this.scope() === 'mine') {
+      return 'Nothing raised by you with these filters. Switch to Everyone to see the plant.';
+    }
+    if (this.auth.canApproveWorkOrder()) {
+      return 'Nothing has been submitted for a decision yet.';
+    }
+    if (this.auth.canRunCrew()) {
+      return 'Nothing on the plant matches these filters.';
+    }
+    return 'Create a work order to record a repair or inspection, or start a diagnosis to draft one.';
+  });
+
+  /** The create buttons belong to "you have nothing at all", not to an empty filter. */
+  readonly showsCreateActions = computed(
+    () => this.activeFilter() === 'all' && this.machine().trim().length === 0 && this.scope() !== 'mine'
+  );
+
+  labelFor(filter: FilterKey): string {
+    return this.filters.find((entry) => entry.key === filter)?.label ?? 'work';
+  }
 
   ngOnInit(): void {
     this.load();
