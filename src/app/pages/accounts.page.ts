@@ -3,7 +3,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { AccountRole, CreatedUser, CrewMember, Role } from '../core/models';
-import { SetBudgetLimitComponent } from '../shared/set-budget-limit.component';
 
 interface CreatedRow extends CreatedUser {
   createdBy: string;
@@ -17,13 +16,14 @@ interface ProblemDetail {
 }
 
 /**
- * Account creation. The manager alone: the API refuses everyone else,
- * and the route guard keeps the screen out of their way.
+ * Logins: creating one, taking it out of service and putting it back, and deleting one that has
+ * no history behind it. The manager alone: the API refuses everyone else, and the route guard
+ * keeps the screen out of their way. Setting allowances is not here; that belongs on the page
+ * that shows what everyone has.
  */
 @Component({
   selector: 'app-accounts-page',
   standalone: true,
-  imports: [SetBudgetLimitComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -171,11 +171,33 @@ interface ProblemDetail {
                           >{{ member.isActive ? 'Active' : 'Inactive' }}</span
                         >
                         @if (canRemove(member)) {
+                          @if (member.isActive) {
+                            <button
+                              type="button"
+                              class="btn-secondary h-7 px-2 py-0 text-[11px]"
+                              [attr.aria-label]="'Take ' + member.username + ' out of service'"
+                              [disabled]="busyId() === member.id"
+                              (click)="deactivate(member)"
+                            >
+                              Deactivate
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="btn-secondary h-7 px-2 py-0 text-[11px]"
+                              [attr.aria-label]="'Put ' + member.username + ' back into service'"
+                              [disabled]="busyId() === member.id"
+                              (click)="reactivate(member)"
+                            >
+                              Reactivate
+                            </button>
+                          }
                           <button
                             type="button"
                             class="btn-secondary h-7 px-2 py-0 text-[11px] text-rose-200"
                             [attr.aria-label]="'Delete the login for ' + member.username"
-                            [disabled]="removingId() === member.id"
+                            [disabled]="removingId() === member.id || !member.canBeDeleted"
+                            [attr.title]="member.canBeDeleted ? null : whyNotDeletable(member)"
                             (click)="armRemove(member)"
                           >
                             Delete
@@ -184,12 +206,19 @@ interface ProblemDetail {
                       </div>
                     </div>
 
+                    @if (!member.canBeDeleted) {
+                      <p class="mt-1 text-[11px] text-slate-500">
+                        {{ whyNotDeletable(member) }}
+                      </p>
+                    }
+
                     @if (armedId() === member.id) {
                       <div class="mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5">
                         <p class="text-[12.5px] leading-relaxed text-rose-100">
-                          Delete the login for <span class="font-mono">{{ member.username }}</span>? They lose
-                          access immediately and cannot sign in again. Their past work stays attributed to them:
-                          the documents they added and the runs they started keep their name.
+                          Delete the login for <span class="font-mono">{{ member.username }}</span>? This only
+                          works when nothing is attached to the account. If they have raised or decided work
+                          orders, acted on an approval, run the AI, spent anything or created other logins, the
+                          API refuses and tells you the count; deactivate them instead, which is reversible.
                         </p>
                         @if (removeError(); as failure) {
                           @if (failure.id === member.id) {
@@ -247,7 +276,6 @@ interface ProblemDetail {
         </section>
       </div>
 
-      <app-set-budget-limit />
 
     </div>
   `
@@ -268,6 +296,8 @@ export class AccountsPage {
   readonly crewAvailable = signal(false);
   readonly armedId = signal<string | null>(null);
   readonly removingId = signal<string | null>(null);
+  /** The account a deactivate or reactivate is in flight for. */
+  readonly busyId = signal<string | null>(null);
   readonly removeError = signal<{ id: string; message: string } | null>(null);
   readonly removed = signal<string | null>(null);
 
@@ -302,6 +332,16 @@ export class AccountsPage {
     return this.isManager();
   }
 
+  /**
+   * Why the delete button is closed for this account. The count comes from the crew list itself,
+   * so it is known before the click; the 409 the API would answer stays as the fallback.
+   */
+  whyNotDeletable(member: CrewMember): string {
+    const count = member.attachedCount;
+    const things = count === 1 ? '1 thing is' : `${count} things are`;
+    return `${things} attached to this login, so it cannot be deleted. Deactivate instead.`;
+  }
+
   armRemove(member: CrewMember): void {
     this.removeError.set(null);
     this.removed.set(null);
@@ -322,11 +362,56 @@ export class AccountsPage {
       next: () => {
         this.removingId.set(null);
         this.armedId.set(null);
-        this.crew.update((members) => members.filter((row) => row.id !== member.id));
-        this.removed.set(`${member.username}'s login deleted. Their past work keeps their name.`);
+        this.removed.set(`${member.username}'s login deleted.`);
+        // Ask the API for the list again rather than guessing what the row became.
+        this.loadCrew();
       },
       error: (error: unknown) => {
         this.removingId.set(null);
+        const problem = readProblem(error);
+        this.removeError.set({ id: member.id, message: problem.detail ?? describeError(error) });
+      }
+    });
+  }
+
+  /** Taking a login out of service. Always available, and reversible. */
+  deactivate(member: CrewMember): void {
+    if (this.busyId()) {
+      return;
+    }
+    this.busyId.set(member.id);
+    this.removeError.set(null);
+    this.removed.set(null);
+    this.api.deactivateUser(member.id).subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.removed.set(`${member.username} is out of service. Their history is untouched.`);
+        this.loadCrew();
+      },
+      error: (error: unknown) => {
+        this.busyId.set(null);
+        const problem = readProblem(error);
+        this.removeError.set({ id: member.id, message: problem.detail ?? describeError(error) });
+      }
+    });
+  }
+
+  /** Putting them back. The same call the other way round. */
+  reactivate(member: CrewMember): void {
+    if (this.busyId()) {
+      return;
+    }
+    this.busyId.set(member.id);
+    this.removeError.set(null);
+    this.removed.set(null);
+    this.api.reactivateUser(member.id).subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.removed.set(`${member.username} is back in service.`);
+        this.loadCrew();
+      },
+      error: (error: unknown) => {
+        this.busyId.set(null);
         const problem = readProblem(error);
         this.removeError.set({ id: member.id, message: problem.detail ?? describeError(error) });
       }
@@ -406,6 +491,8 @@ export class AccountsPage {
         ]);
         this.username.set('');
         this.password.set('');
+        // The crew list is the thing the manager checks next, so it must already have the row.
+        this.loadCrew();
       },
       error: (error: unknown) => {
         this.saving.set(false);

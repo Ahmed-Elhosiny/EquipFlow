@@ -151,7 +151,12 @@ export class ApiService {
     return this.http.get<RunHistory[]>(`${this.base}/api/cost/spend`);
   }
 
-  /** Manager or Supervisor: set one person's limit to an absolute amount. */
+  /** Manager only: every person's allowance, with what each has spent. The crew table's source. */
+  allBudgets(): Observable<UserBudget[]> {
+    return this.http.get<UserBudget[]>(`${this.base}/api/budgets`);
+  }
+
+  /** Manager: set one person's limit to an absolute amount. */
   setBudgetLimit(userId: string, limitAmount: number): Observable<UserBudget> {
     return this.http.put<UserBudget>(`${this.base}/api/budgets/${userId}`, { limitAmount });
   }
@@ -179,8 +184,8 @@ export class ApiService {
 
   // --- Accounts -----------------------------------------------------------
 
-  /** Creates a login. Manager or supervisor only; the API answers 409 for a duplicate username. */
-  /** The crew list. Manager and Supervisor only; read-only, there is no edit or delete route. */
+  /** The crew list, inactive logins included, active first. Manager only. */
+  /** Creates a login. The API answers 409 for a duplicate username. */
   users(): Observable<CrewMember[]> {
     return this.http.get<CrewMember[]>(`${this.base}/api/users`);
   }
@@ -189,9 +194,19 @@ export class ApiService {
     return this.http.post<CreatedUser>(`${this.base}/api/users`, body);
   }
 
+  /** Takes a login out of service. Reversible, and always allowed to the manager. */
+  deactivateUser(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/users/${id}/deactivate`, {});
+  }
+
+  /** Puts a deactivated login back into service. */
+  reactivateUser(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/api/users/${id}/reactivate`, {});
+  }
+
   /**
-   * Deletes a login. A manager may delete anyone's but their own; a supervisor may delete an
-   * engineer's or a technician's. The account leaves the crew list; its past work stays.
+   * Deletes a login outright. The API refuses with 409 and a `detail` naming what is attached
+   * when the account has any history, which is why deactivate is the default in the UI.
    */
   removeUser(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/users/${id}`);
