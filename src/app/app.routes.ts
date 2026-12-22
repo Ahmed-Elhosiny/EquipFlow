@@ -3,10 +3,9 @@ import { authGuard, roleGuard } from './core/auth.guard';
 
 const AI_ROLES = ['Technician', 'Engineer', 'Supervisor'] as const;
 const DIAGNOSE_ROLES = ['Technician', 'Engineer'] as const;
-const DECISION_ROLES = ['Engineer'] as const;
 const ACCOUNT_ROLES = ['Manager'] as const;
 const WORK_ORDER_ROLES = ['Technician', 'Engineer'] as const;
-const FLEET_ROLES = ['Supervisor'] as const;
+const WORK_ORDER_VIEW_ROLES = ['Technician', 'Engineer', 'Supervisor'] as const;
 
 export const routes: Routes = [
   {
@@ -58,23 +57,13 @@ export const routes: Routes = [
           import('./pages/machine-detail.page').then((module) => module.MachineDetailPage)
       },
       {
-        path: 'fleet',
-        canActivate: [roleGuard([...FLEET_ROLES])],
-        data: { mode: 'fleet' },
-        loadComponent: () => import('./pages/fleet.page').then((module) => module.FleetPage)
-      },
-      {
-        path: 'decisions',
-        canActivate: [roleGuard([...DECISION_ROLES])],
-        data: { mode: 'decisions' },
-        loadComponent: () => import('./pages/fleet.page').then((module) => module.FleetPage)
-      },
-      {
         path: 'work-orders',
+        canActivate: [roleGuard([...WORK_ORDER_VIEW_ROLES])],
         loadComponent: () => import('./pages/work-orders.page').then((module) => module.WorkOrdersPage)
       },
       {
         path: 'work-orders/:id',
+        canActivate: [roleGuard([...WORK_ORDER_VIEW_ROLES])],
         loadComponent: () =>
           import('./pages/work-order-detail.page').then((module) => module.WorkOrderDetailPage)
       }
