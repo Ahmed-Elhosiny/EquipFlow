@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { ApiService, describeError } from '../core/api.service';
 import { formatMoney, parseAmountInput } from '../core/format';
 import { CrewMember } from '../core/models';
@@ -6,10 +6,9 @@ import { CrewMember } from '../core/models';
 /**
  * Setting one person's monthly limit outright.
  *
- * It lives on the accounts screen rather than on Your allowance: the allowance screen is
- * about your own numbers, and this is an administrative act on someone else's account, next
- * to where accounts are made. The picker takes typing, because a plant has more people than
- * a dropdown can show at a glance.
+ * It lives on the manager's Allowance screen, above the crew table it changes: the page that
+ * shows what everyone has is the page where the number is set. The picker takes typing,
+ * because a plant has more people than a dropdown can show at a glance.
  */
 @Component({
   selector: 'app-set-budget-limit',
@@ -108,6 +107,9 @@ import { CrewMember } from '../core/models';
 export class SetBudgetLimitComponent implements OnInit {
   private readonly api = inject(ApiService);
 
+  /** The table above reloads its numbers from this, so the two halves cannot disagree. */
+  readonly changed = output<void>();
+
   readonly crew = signal<CrewMember[]>([]);
   readonly search = signal('');
   readonly picked = signal<CrewMember | null>(null);
@@ -168,6 +170,7 @@ export class SetBudgetLimitComponent implements OnInit {
           `${member.username}'s limit is now ${formatMoney(budget.totalLimit)} for the month, as a total.`
         );
         this.amount.set('');
+        this.changed.emit();
       },
       error: (error: unknown) => {
         this.saving.set(false);
