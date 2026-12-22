@@ -7,6 +7,8 @@ import {
   AgentRun,
   AnalyzeResponse,
   BudgetIncreaseRequest,
+  Conversation,
+  ConversationSummary,
   BudgetSummary,
   UserBudget,
   PagedWorkOrders,
@@ -192,6 +194,18 @@ export class ApiService {
    */
   removeUser(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/users/${id}`);
+  }
+
+  // --- Conversations -------------------------------------------------------
+
+  /** The signed-in user's earlier conversations, newest first. */
+  conversations(): Observable<ConversationSummary[]> {
+    return this.http.get<ConversationSummary[]>(`${this.base}/api/conversations`);
+  }
+
+  /** One conversation with its messages, oldest first. */
+  conversation(id: string): Observable<Conversation> {
+    return this.http.get<Conversation>(`${this.base}/api/conversations/${id}`);
   }
 
   // --- Agentic workflow ---------------------------------------------------

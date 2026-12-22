@@ -247,6 +247,30 @@ export interface Equipment {
   line: string | null;
 }
 
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  updatedAtUtc: string;
+  messageCount: number;
+}
+
+export interface ConversationMessage {
+  id: string;
+  role: string;
+  content: string;
+  metadata: string | null;
+  createdAtUtc: string;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  userId: string;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+  messages: ConversationMessage[];
+}
+
 export interface CrewMember {
   id: string;
   username: string;
