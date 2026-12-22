@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
-import { authGuard, diagnoseGuard, roleGuard } from './core/auth.guard';
+import { authGuard, roleGuard } from './core/auth.guard';
 
 const AI_ROLES = ['Technician', 'Engineer', 'Supervisor'] as const;
+const DIAGNOSE_ROLES = ['Technician', 'Engineer'] as const;
+const DECISION_ROLES = ['Engineer'] as const;
 const ACCOUNT_ROLES = ['Manager'] as const;
 const WORK_ORDER_ROLES = ['Technician', 'Engineer'] as const;
 const FLEET_ROLES = ['Supervisor'] as const;
@@ -20,7 +22,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'diagnose' },
       {
         path: 'diagnose',
-        canActivate: [diagnoseGuard],
+        canActivate: [roleGuard([...DIAGNOSE_ROLES])],
         loadComponent: () => import('./pages/diagnose.page').then((module) => module.DiagnosePage)
       },
       {
@@ -63,7 +65,7 @@ export const routes: Routes = [
       },
       {
         path: 'decisions',
-        canActivate: [roleGuard(['Supervisor'])],
+        canActivate: [roleGuard([...DECISION_ROLES])],
         data: { mode: 'decisions' },
         loadComponent: () => import('./pages/fleet.page').then((module) => module.FleetPage)
       },
