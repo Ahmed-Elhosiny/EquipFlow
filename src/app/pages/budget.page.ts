@@ -29,7 +29,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
   template: `
     <div class="space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-4">
-        @if (isSupervisor()) {
+        @if (isManager()) {
           <div>
             <p class="eyebrow">Cost governor</p>
             <h1 class="page-title mt-1">Allowance requests</h1>
@@ -65,7 +65,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
         </button>
       </header>
 
-      @if (isSupervisor()) {
+      @if (isManager()) {
         <app-pending-budget-requests
           [requests]="pendingRows()"
           [error]="pendingError()"
@@ -424,8 +424,8 @@ export class BudgetPage implements OnInit {
     return budget ? Math.max(0, budget.consumed + budget.reserved - budget.totalBudget) : 0;
   });
 
-  /** A supervisor does not run the AI, so there is no allowance of their own to show. */
-  readonly isSupervisor = computed(() => this.auth.role() === 'Supervisor');
+  /** The manager holds the allowance for the whole crew, so this page is theirs to run. */
+  readonly isManager = computed(() => this.auth.role() === 'Manager');
 
   /**
    * Who asks and who decides are different people, by construction.
@@ -440,11 +440,8 @@ export class BudgetPage implements OnInit {
     return role === 'Technician' || role === 'Engineer';
   });
 
-  /** A supervisor and a manager both decide on other people's requests, never their own. */
-  readonly canApprove = computed(() => {
-    const role = this.auth.role();
-    return role === 'Supervisor' || role === 'Manager';
-  });
+  /** The manager decides on other people's requests, never their own. */
+  readonly canApprove = computed(() => this.isManager());
 
   /** Pending requests with a name attached, resolved against the crew list. */
   readonly pendingRows = computed(() =>
@@ -488,9 +485,9 @@ export class BudgetPage implements OnInit {
     this.openRun.set(null);
     this.runError.set(null);
 
-    // A supervisor has no budget of their own; asking for one returns a 404 that used to
-    // stop the page before it ever reached the list they are here for.
-    if (this.isSupervisor()) {
+    // The manager runs the crew's allowance rather than holding one, and asking for a budget of
+    // their own would stop the page before the list they are here for.
+    if (this.isManager()) {
       this.loading.set(false);
       this.loadCrew();
       this.loadPending();

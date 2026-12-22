@@ -87,8 +87,8 @@ interface ProblemDetail {
               </select>
               @if (fieldErrors()['role']) {
                 <p class="mt-1 text-[11px] text-rose-300" role="alert">{{ fieldErrors()['role'] }}</p>
-              } @else if (isManager()) {
-                <p class="mt-1 text-[11px] text-slate-500">A manager cannot create a supervisor.</p>
+              } @else {
+                <p class="mt-1 text-[11px] text-slate-500">Accounts belong to the manager.</p>
               }
             </div>
 
@@ -292,21 +292,14 @@ export class AccountsPage {
   }
 
   /**
-   * Who may delete a login: a manager anyone but themselves, a supervisor only engineers and
-   * technicians, and nobody their own row. The API enforces the same rule.
+   * Who may delete a login: the manager anyone but themselves, and nobody their own row. Accounts
+   * belong to the manager now, so no other role reaches this page. The API enforces the same rule.
    */
   canRemove(member: CrewMember): boolean {
     if (member.username === this.auth.username()) {
       return false;
     }
-    const role = this.auth.role();
-    if (role === 'Manager') {
-      return true;
-    }
-    if (role === 'Supervisor') {
-      return member.role === 'Engineer' || member.role === 'Technician';
-    }
-    return false;
+    return this.isManager();
   }
 
   armRemove(member: CrewMember): void {
@@ -340,12 +333,13 @@ export class AccountsPage {
     });
   }
 
-  /** A manager may not hand out the supervisor role; the API refuses it anyway. */
-  readonly roleOptions = computed<AccountRole[]>(() =>
-    this.isManager()
-      ? ['Technician', 'Engineer', 'Manager']
-      : ['Technician', 'Engineer', 'Manager', 'Supervisor']
-  );
+  /** The manager hands out every role, a supervisor account included; the API agrees. */
+  readonly roleOptions = computed<AccountRole[]>(() => [
+    'Technician',
+    'Engineer',
+    'Manager',
+    'Supervisor'
+  ]);
 
   /** Same rule the API enforces: 8 to 128 characters, and not the username. */
   readonly canSubmit = computed(() => {

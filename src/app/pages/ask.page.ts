@@ -478,7 +478,7 @@ export class AskPage implements OnInit {
   readonly uploadError = signal<string | null>(null);
   readonly uploaded = signal<string | null>(null);
 
-  readonly canAddManuals = computed(() => this.auth.role() === 'Manager');
+  readonly canAddManuals = computed(() => this.auth.role() === 'Supervisor');
 
   /** The API's short answer, or null when it wrote none. Never a placeholder. */
   readonly summary = computed(() => {

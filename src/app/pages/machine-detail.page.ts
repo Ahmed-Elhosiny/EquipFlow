@@ -87,7 +87,7 @@ import { StatusBadgeComponent } from '../shared/status-badge.component';
         <section class="panel overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
             <h2 class="text-sm font-semibold text-slate-100">Open work</h2>
-            @if (auth.canUseAi()) {
+            @if (auth.canRaiseWorkOrder()) {
               <button type="button" class="btn-secondary h-8 py-1 text-xs" (click)="newWorkOrder(item)">
                 New work order
               </button>
