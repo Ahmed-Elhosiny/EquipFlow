@@ -9,9 +9,11 @@ import {
   CrewMember,
   BudgetSummary,
   PendingBudgetIncrease,
-  RunHistory
+  RunHistory,
+  UserBudget
 } from '../core/models';
 import { PendingBudgetRequestsComponent } from '../shared/pending-budget-requests.component';
+import { SetBudgetLimitComponent } from '../shared/set-budget-limit.component';
 import { RunDrawerComponent } from '../shared/run-drawer.component';
 
 /**
@@ -24,7 +26,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
 @Component({
   selector: 'app-budget-page',
   standalone: true,
-  imports: [PendingBudgetRequestsComponent, RunDrawerComponent],
+  imports: [PendingBudgetRequestsComponent, RunDrawerComponent, SetBudgetLimitComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -34,8 +36,8 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
             <p class="eyebrow">Cost governor</p>
             <h1 class="page-title mt-1">Allowance requests</h1>
             <p class="page-sub max-w-2xl">
-              What the people who use the AI have asked for. You decide on it here. A supervisor does not run the AI,
-              so there is no allowance of your own on this screen.
+              Every login, the allowance each one has this month and what they have spent of it. You set the limits
+              here, and you decide on the requests for more.
             </p>
           </div>
         } @else {
@@ -66,6 +68,56 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
       </header>
 
       @if (isManager()) {
+        <section class="panel overflow-hidden">
+          <div class="border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
+            <p class="text-sm font-semibold text-slate-100">Crew allowances</p>
+            <p class="mt-0.5 text-[11px] text-slate-500">
+              The limit each person has for the month, what they have spent of it, and what is left.
+            </p>
+          </div>
+
+          @if (crewRows().length === 0) {
+            <p class="panel-pad text-[13px] text-slate-500">No logins to show yet.</p>
+          } @else {
+            <table class="w-full text-left text-[13px]">
+              <thead>
+                <tr class="border-b border-slate-800/80 text-[11px] uppercase tracking-[0.14em] text-slate-500">
+                  <th class="px-5 py-2 font-semibold">Person</th>
+                  <th class="px-3 py-2 font-semibold">Limit</th>
+                  <th class="px-3 py-2 text-right font-semibold">Spent</th>
+                  <th class="px-5 py-2 text-right font-semibold">Left</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                @for (row of crewRows(); track row.id) {
+                  <tr>
+                    <td class="px-5 py-3">
+                      <span class="font-mono text-slate-100">{{ row.username }}</span>
+                      <span class="ml-2 text-[11px] text-slate-500">{{ row.role }}</span>
+                      @if (!row.isActive) {
+                        <span class="ml-2 rounded-full border border-slate-700/70 px-2 py-0.5 text-[10px] text-slate-400">
+                          inactive
+                        </span>
+                      }
+                    </td>
+                    @if (row.hasBudget) {
+                      <td class="px-3 py-3 font-mono text-slate-200">{{ money(row.limit) }}</td>
+                      <td class="px-3 py-3 text-right font-mono text-slate-400">{{ money(row.spent) }}</td>
+                      <td class="px-5 py-3 text-right font-mono text-slate-200">{{ money(row.left) }}</td>
+                    } @else {
+                      <td class="px-3 py-3 text-[12px] text-slate-500" colspan="3">
+                        No allowance yet: the API opens one the first time they run the AI.
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+
+        <app-set-budget-limit (changed)="loadCrewBudgets()" />
+
         <app-pending-budget-requests
           [requests]="pendingRows()"
           [error]="pendingError()"
@@ -385,6 +437,8 @@ export class BudgetPage implements OnInit {
   readonly pending = signal<PendingBudgetIncrease[]>([]);
   /** The crew, only so a pending request can name its requester. The API sends an id alone. */
   readonly crew = signal<CrewMember[]>([]);
+  /** Each person's allowance, straight from GET /api/budgets. Manager only. */
+  readonly crewBudgets = signal<UserBudget[]>([]);
   readonly pendingError = signal<string | null>(null);
   readonly busyRequest = signal<string | null>(null);
   readonly reviewError = signal<string | null>(null);
@@ -490,6 +544,7 @@ export class BudgetPage implements OnInit {
     if (this.isManager()) {
       this.loading.set(false);
       this.loadCrew();
+      this.loadCrewBudgets();
       this.loadPending();
       return;
     }
@@ -541,6 +596,33 @@ export class BudgetPage implements OnInit {
   private nameFor(userId: string): string {
     const member = this.crew().find((item) => item.id.toLowerCase() === userId.toLowerCase());
     return member?.username ?? `user ${shortId(userId, 6)}`;
+  }
+
+  /**
+   * The crew with their allowance joined on. A login with no budget row yet is shown as such
+   * rather than hidden: the manager is looking for people, not for budget rows.
+   */
+  readonly crewRows = computed(() =>
+    this.crew().map((member) => {
+      const budget = this.crewBudgets().find((row) => row.userId.toLowerCase() === member.id.toLowerCase());
+      return {
+        id: member.id,
+        username: member.username,
+        role: member.role,
+        isActive: member.isActive,
+        hasBudget: budget !== undefined,
+        limit: budget?.totalLimit ?? 0,
+        spent: budget?.consumed ?? 0,
+        left: budget?.available ?? 0
+      };
+    })
+  );
+
+  loadCrewBudgets(): void {
+    this.api.allBudgets().subscribe({
+      next: (budgets) => this.crewBudgets.set(budgets),
+      error: () => this.crewBudgets.set([])
+    });
   }
 
   private loadCrew(): void {
