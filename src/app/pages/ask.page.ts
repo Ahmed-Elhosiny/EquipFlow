@@ -1,11 +1,13 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
+import { PageState } from '../core/page-state';
 import { DEMO_QUESTIONS } from '../core/config';
 import { BudgetRefusal, DocumentSummary, DocumentType, Equipment, SearchResponse, SearchResult } from '../core/models';
 import { BudgetRefusalCardComponent } from '../shared/budget-refusal-card.component';
 import { CitationPanelComponent } from '../shared/citation-panel.component';
+import { ConversationsComponent } from '../shared/conversations.component';
 import {
   NOT_VERBATIM_LABEL,
   QUOTED_LABEL,
@@ -15,10 +17,21 @@ import {
 import { RichTextComponent } from '../shared/rich-text.component';
 import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component';
 
+/** What the answer page keeps between visits: the question, the answer and how it was produced. */
+interface SavedAnswer {
+  question: string;
+  response: SearchResponse | null;
+  trace: SearchTrace | null;
+  cost: number | null;
+  refusal: BudgetRefusal | null;
+}
+
+const SAVED_ANSWER = 'ask.answer';
+
 @Component({
   selector: 'app-ask-page',
   standalone: true,
-  imports: [RichTextComponent, CitationPanelComponent, BudgetRefusalCardComponent, RunDrawerComponent, RouterLink],
+  imports: [RichTextComponent, CitationPanelComponent, BudgetRefusalCardComponent, RunDrawerComponent, ConversationsComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -353,6 +366,8 @@ import { RunDrawerComponent, SearchTrace } from '../shared/run-drawer.component'
         }
       }
 
+      <app-conversations />
+
       @if (!loading() && !response() && !error() && !refusal()) {
         <div class="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
           <section class="panel panel-pad">
@@ -406,6 +421,7 @@ export class AskPage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+  private readonly pageState = inject(PageState);
 
   readonly questions = DEMO_QUESTIONS;
   readonly documentTypes: DocumentType[] = [
@@ -416,6 +432,27 @@ export class AskPage implements OnInit {
     'SOP',
     'MaintenanceReport'
   ];
+
+  constructor() {
+    // The last answer stays on the page when someone switches tabs and comes back, and it is the
+    // same answer after a reload of this tab. A new run replaces it.
+    effect(() => {
+      const response = this.response();
+      const refusal = this.refusal();
+      if (!response && !refusal) {
+        this.pageState.clear(SAVED_ANSWER);
+        return;
+      }
+      const saved: SavedAnswer = {
+        question: this.askedQuestion(),
+        response,
+        trace: this.trace(),
+        cost: this.answerCost(),
+        refusal
+      };
+      this.pageState.write(SAVED_ANSWER, saved);
+    });
+  }
 
   readonly query = signal('');
   readonly askedQuestion = signal('');
@@ -473,6 +510,16 @@ export class AskPage implements OnInit {
   readonly answerBadgeClass = computed(() => quoteBadgeClass(this.answerIsVerbatim()));
 
   ngOnInit(): void {
+    const saved = this.pageState.read<SavedAnswer>(SAVED_ANSWER);
+    if (saved) {
+      this.askedQuestion.set(saved.question);
+      this.response.set(saved.response);
+      this.trace.set(saved.trace);
+      this.answerCost.set(saved.cost);
+      this.refusal.set(saved.refusal);
+      this.query.set(saved.question);
+    }
+
     this.api.equipment().subscribe({
       next: (items) => this.equipment.set(items),
       error: () => this.equipment.set([])

@@ -516,6 +516,13 @@ export class WorkOrderDetailPage implements OnInit {
   });
 
   ngOnInit(): void {
+    // Arriving from the diagnose page means a draft was just created: say so, so it is clear the
+    // draft exists and which record it opened.
+    const arrivedFromDraft = (history.state as { justCreated?: boolean } | null)?.justCreated;
+    if (arrivedFromDraft) {
+      this.banner.set('Draft created. This is its record; a supervisor reviews it before any work starts.');
+    }
+
     this.workOrderId = this.route.snapshot.paramMap.get('id') ?? '';
 
     if (this.route.snapshot.queryParamMap.get('created') === '1') {

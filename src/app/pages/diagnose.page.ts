@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ApiService, describeError, readBudgetRefusal, readProblemDetail } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { DEMO_SYMPTOM } from '../core/config';
+import { PageState } from '../core/page-state';
 import { actorLabel, formatDateTime, formatMoney, priorityStyle } from '../core/format';
 import {
   AgentEvent,
@@ -33,6 +34,17 @@ interface PassageReference {
   page: number | null;
   content: string | null;
 }
+
+/** What the diagnose page keeps between visits: the run result and the draft it produced. */
+interface SavedDiagnosis {
+  result: AnalyzeResponse | null;
+  workOrder: WorkOrder | null;
+  equipmentHint: string;
+  passages: Record<string, SearchResult>;
+  refusal: BudgetRefusal | null;
+}
+
+const SAVED_DIAGNOSIS = 'diagnose.result';
 
 @Component({
   selector: 'app-diagnose-page',
@@ -657,6 +669,30 @@ export class DiagnosePage implements OnInit, OnDestroy {
     }
   ];
 
+  private readonly pageState = inject(PageState);
+  private readonly router = inject(Router);
+
+  constructor() {
+    // The last diagnosis stays on the page when someone switches tabs and comes back. A new run
+    // replaces it; nothing else clears it.
+    effect(() => {
+      const result = this.result();
+      const workOrder = this.workOrder();
+      if (!result && !workOrder) {
+        this.pageState.clear(SAVED_DIAGNOSIS);
+        return;
+      }
+      const saved: SavedDiagnosis = {
+        result,
+        workOrder,
+        equipmentHint: this.equipmentHint(),
+        passages: this.passages(),
+        refusal: this.refusal()
+      };
+      this.pageState.write(SAVED_DIAGNOSIS, saved);
+    });
+  }
+
   readonly symptom = signal('');
   readonly equipmentHint = signal('P-101');
   readonly equipment = signal<Equipment[]>([]);
@@ -738,6 +774,15 @@ export class DiagnosePage implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    const saved = this.pageState.read<SavedDiagnosis>(SAVED_DIAGNOSIS);
+    if (saved) {
+      this.result.set(saved.result);
+      this.workOrder.set(saved.workOrder);
+      this.equipmentHint.set(saved.equipmentHint || this.equipmentHint());
+      this.passages.set(saved.passages ?? {});
+      this.refusal.set(saved.refusal);
+    }
+
     this.api.equipment().subscribe({
       next: (items) => this.equipment.set(items),
       error: () => this.equipment.set([])
@@ -1108,7 +1153,9 @@ export class DiagnosePage implements OnInit, OnDestroy {
   ): void {
     if (index >= prerequisites.length) {
       this.creating.set(false);
-      this.loadWorkOrder(workOrderId);
+      // The next thing anyone does with a fresh draft is read or approve it, so go straight to its
+      // record rather than to a list where they have to find the row they just made.
+      void this.router.navigate(['/work-orders', workOrderId], { state: { justCreated: true } });
       return;
     }
 
