@@ -67,6 +67,10 @@ export interface WorkOrder {
   location: string | null;
   status: WorkOrderStatus;
   createdBy: string;
+  /** The raiser's username, or null when that account no longer resolves. */
+  createdByUsername?: string | null;
+  /** The raiser's role, which decides who approves. */
+  createdByRole?: string | null;
   createdAtUtc: string;
   updatedAtUtc: string;
   decisionBy: string | null;

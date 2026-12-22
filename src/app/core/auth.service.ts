@@ -50,8 +50,35 @@ export class AuthService {
     return role === 'Technician' || role === 'Engineer';
   });
 
-  /** The engineer signs the work off; the supervisor decides what happens to it next. */
-  readonly canApproveWorkOrder = computed(() => this.role() === 'Engineer');
+  /**
+   * Both approving roles get into the decision; which one actually decides depends on who raised
+   * the order, which is `decidesWorkOrder` below. Nobody decides their own.
+   */
+  readonly canDecideWorkOrders = computed(() => {
+    const role = this.role();
+    return role === 'Engineer' || role === 'Supervisor';
+  });
+
+  /**
+   * The role that decides an order raised by someone in `raiserRole`: an Engineer's own submission
+   * goes to the Supervisor, everything else goes to the Engineer. The API applies the same rule, so
+   * the buttons here and the queue there cannot disagree.
+   */
+  decidingRoleFor(raiserRole: string | null | undefined): 'Engineer' | 'Supervisor' {
+    return raiserRole === 'Engineer' ? 'Supervisor' : 'Engineer';
+  }
+
+  /** True when this caller is the one an order is waiting on: the routed role, and not the author. */
+  decidesWorkOrder(order: { createdBy?: string | null; createdByRole?: string | null } | null | undefined): boolean {
+    if (!order || !this.canDecideWorkOrders()) {
+      return false;
+    }
+    const me = this.userId();
+    if (me && order.createdBy && me.toLowerCase() === order.createdBy.toLowerCase()) {
+      return false;
+    }
+    return this.decidingRoleFor(order.createdByRole) === this.role();
+  }
 
   readonly canRunCrew = computed(() => this.role() === 'Supervisor');
 
