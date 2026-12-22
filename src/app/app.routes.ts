@@ -27,6 +27,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/ask.page').then((module) => module.AskPage)
       },
       {
+        path: 'machines',
+        loadComponent: () => import('./pages/machines.page').then((module) => module.MachinesPage)
+      },
+      {
         path: 'documents',
         loadComponent: () => import('./pages/documents.page').then((module) => module.DocumentsPage)
       },

@@ -202,6 +202,13 @@ export class ShellComponent {
     }
 
     items.push({
+      path: '/machines',
+      label: 'Machines',
+      hint: 'Every machine, and the ones waiting for a manual',
+      icon: 'M4 17h16M6 17V9l6-4 6 4v8M10 17v-4h4v4'
+    });
+
+    items.push({
       path: '/documents',
       label: 'Manuals',
       hint: 'The corpus the AI answers from',
@@ -231,6 +238,7 @@ export class ShellComponent {
     const url = this.url();
     if (url.startsWith('/ask')) return 'Ask the manuals';
     if (url.startsWith('/diagnose')) return 'Diagnose a fault';
+    if (url.startsWith('/machines')) return 'Machines';
     if (url.startsWith('/work-orders/new')) return 'New work order';
     if (url.startsWith('/work-orders/')) return 'Work order';
     if (url.startsWith('/accounts')) return 'Accounts';

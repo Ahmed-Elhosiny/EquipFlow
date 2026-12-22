@@ -247,6 +247,15 @@ export interface Equipment {
   line: string | null;
 }
 
+export interface Machine {
+  tag: string;
+  name: string;
+  line: string | null;
+  type: string | null;
+  documentCount: number;
+  source: 'registered' | 'corpus' | string;
+}
+
 export interface ConversationSummary {
   id: string;
   title: string;
