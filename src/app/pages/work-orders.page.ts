@@ -37,7 +37,7 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
             </svg>
             Refresh
           </button>
-          @if (auth.canUseAi()) {
+          @if (auth.canRaiseWorkOrder()) {
             <a routerLink="/work-orders/new" class="btn-primary">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4">
                 <path d="M12 5v14M5 12h14" stroke-linecap="round" />
@@ -101,7 +101,9 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
           </p>
           @if (auth.canUseAi()) {
             <div class="mt-5 flex gap-2">
-              <a routerLink="/work-orders/new" class="btn-secondary">Create manually</a>
+              @if (auth.canRaiseWorkOrder()) {
+                <a routerLink="/work-orders/new" class="btn-secondary">Create manually</a>
+              }
               <a routerLink="/diagnose" class="btn-primary">Start diagnosis</a>
             </div>
           }

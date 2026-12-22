@@ -457,10 +457,10 @@ export class DocumentsPage implements OnInit {
     'MaintenanceReport'
   ];
 
-  readonly canUpload = computed(() => this.auth.role() === 'Manager');
+  readonly canUpload = computed(() => this.auth.role() === 'Supervisor');
 
   /** The API deletes documents for a manager only. */
-  readonly canDelete = computed(() => this.auth.role() === 'Manager');
+  readonly canDelete = computed(() => this.auth.role() === 'Supervisor');
 
   readonly rows = computed(() => {
     const needle = this.filter().trim().toLowerCase();

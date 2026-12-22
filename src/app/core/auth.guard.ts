@@ -26,9 +26,9 @@ export function roleGuard(roles: Role[]): CanActivateFn {
 }
 
 /**
- * Diagnosis is the front page, and only the AI roles may run it.
- * A supervisor may open it with `?workOrder=<id>` to decide on the work order a run produced,
- * because approving is a supervisor action and the API refuses to run analysis for that role.
+ * Diagnosis is the front page, and only the AI roles may run it: technician, engineer and
+ * supervisor. The supervisor also opens it with `?workOrder=<id>` to decide on the work order a
+ * run produced, which is why the query-parameter branch stays.
  */
 export const diagnoseGuard: CanActivateFn = (route) => {
   const auth = inject(AuthService);

@@ -194,7 +194,7 @@ export class MachinesPage implements OnInit {
   private readonly tagInput = viewChild<ElementRef<HTMLInputElement>>('tagInput');
 
   /** Adding a machine is a manager or supervisor action; the API enforces it too. */
-  readonly canRegister = computed(() => this.auth.role() === 'Manager' || this.auth.isSupervisor());
+  readonly canRegister = computed(() => this.auth.role() === 'Manager');
 
   ngOnInit(): void {
     this.load();

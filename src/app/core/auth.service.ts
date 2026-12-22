@@ -29,15 +29,32 @@ export class AuthService {
     return !!token && !isExpired(this.claims());
   });
 
-  /** Technician, Engineer and Manager may use search, analyze and create work orders. Supervisor may not. */
+  /**
+   * The tools belong to the crew and the supervisor: technician, engineer and supervisor.
+   * The manager runs accounts, allowance and the machine registry, and uses none of them.
+   */
   readonly canUseAi = computed(() => {
     const role = this.role();
-    return role === 'Technician' || role === 'Engineer' || role === 'Manager';
+    return role === 'Technician' || role === 'Engineer' || role === 'Supervisor';
+  });
+
+  /** Raising a work order is the crew's job, not the supervisor's. */
+  readonly canRaiseWorkOrder = computed(() => {
+    const role = this.role();
+    return role === 'Technician' || role === 'Engineer';
   });
 
   readonly isSupervisor = computed(() => this.role() === 'Supervisor');
 
-  readonly landingRoute = computed(() => (this.canUseAi() ? '/ask' : '/work-orders'));
+  readonly isManager = computed(() => this.role() === 'Manager');
+
+  /** A manager has no tools and no work orders, so the machine registry is the page that is not empty. */
+  readonly landingRoute = computed(() => {
+    if (this.canUseAi()) {
+      return '/ask';
+    }
+    return this.isManager() ? '/machines' : '/work-orders';
+  });
 
   login(username: string, password: string): Observable<LoginResponse> {
     return this.http
