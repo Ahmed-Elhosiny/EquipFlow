@@ -103,6 +103,9 @@ const AGENT_LABELS: Record<string, string> = {
           <p class="eyebrow">How it was made</p>
 
           @if (mode() === 'run') {
+            <p class="mt-1 text-[11px] leading-relaxed text-slate-500">
+              The tools each step called in this run.
+            </p>
             <ol class="mt-3 space-y-3">
               @for (stage of stages(); track stage.name) {
                 <li>
@@ -118,6 +121,8 @@ const AGENT_LABELS: Record<string, string> = {
                         </span>
                       }
                     </div>
+                  } @else {
+                    <p class="mt-1 text-[10.5px] text-slate-600">called no tools in this run</p>
                   }
                 </li>
               } @empty {
