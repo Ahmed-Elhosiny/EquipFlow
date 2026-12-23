@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, describeError, readBudgetRefusal } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
@@ -454,6 +454,9 @@ export class AskPage implements OnInit {
     });
   }
 
+  /** The list under the answer. Kept as a query so a new question can refresh it in place. */
+  private readonly conversations = viewChild(ConversationsComponent);
+
   readonly query = signal('');
   readonly askedQuestion = signal('');
   readonly loading = signal(false);
@@ -602,10 +605,12 @@ export class AskPage implements OnInit {
       error: () => (before = null)
     });
 
-    this.api.search(question, 8).subscribe({
+    // recordHistory: a question asked here is a conversation, so the list underneath shows it.
+    this.api.search(question, 8, true).subscribe({
       next: (result) => {
         this.response.set(result);
         this.loading.set(false);
+        this.conversations()?.reload();
         this.trace.set({
           query: question,
           documents: this.documents().length,
