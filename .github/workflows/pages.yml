@@ -1,0 +1,69 @@
+# Builds the app and publishes it to GitHub Pages.
+#
+# Prerequisite, once per repository: Settings -> Pages -> Build and deployment -> Source:
+# GitHub Actions. Nothing is published until that is set.
+#
+# The app is served from https://<owner>.github.io/<repo>/ , so the build is given that
+# path as its base href. The router runs in HTML5 mode, and Pages answers an unknown path
+# with 404.html, so the built index.html is copied to 404.html: a refresh on /diagnose
+# then loads the app, which routes from the URL. Both are needed; either one alone 404s.
+
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the static site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      # Default configuration is production, so environment.prod.ts (the deployed API URL)
+      # is the one that ships.
+      - name: Build for the project path
+        run: npm run build -- --base-href "/${{ github.event.repository.name }}/"
+
+      - name: Add the SPA fallback and disable Jekyll
+        run: |
+          set -euo pipefail
+          out=dist/equipflow-ui/browser
+          test -f "$out/index.html"
+          cp "$out/index.html" "$out/404.html"
+          touch "$out/.nojekyll"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/equipflow-ui/browser
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
