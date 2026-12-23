@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService, describeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
@@ -243,9 +244,9 @@ import { DocumentReaderComponent } from '../shared/document-reader.component';
                       class="cursor-pointer transition hover:bg-slate-900/40"
                       [class]="document.id === addedId() ? 'bg-emerald-500/5' : ''"
                       [class.ring-1]="document.id === openId()"
-                      (click)="openDocument(document)"
+                      (click)="openDocument(document, $event)"
                       tabindex="0"
-                      (keydown.enter)="openDocument(document)"
+                      (keydown.enter)="openDocument(document, $event)"
                     >
                       <td class="px-5 py-3">
                         <p class="font-medium text-slate-200">
@@ -271,17 +272,6 @@ import { DocumentReaderComponent } from '../shared/document-reader.component';
                       <td class="px-3 py-3 font-mono text-[12px] text-slate-400">{{ document.version || '—' }}</td>
                       <td class="px-5 py-3 text-slate-400">{{ when(document.createdAt) }}</td>
                     </tr>
-                    @if (document.id === openId()) {
-                      <tr>
-                        <td colspan="7" class="bg-slate-950/40 px-3 py-3">
-                          <app-document-reader
-                            [documentId]="document.id"
-                            (closed)="closeDetail()"
-                            (deleted)="onDeleted($event)"
-                          />
-                        </td>
-                      </tr>
-                    }
                   }
                 </tbody>
               </table>
@@ -295,11 +285,41 @@ import { DocumentReaderComponent } from '../shared/document-reader.component';
         </p>
       }
     </div>
+
+    <!--
+      The reader opens over the list rather than inside it. A long document expanded in a row
+      pushed every row below it out of place, so the list stopped being a list. Over the top it
+      stays where it was, the row it came from stays marked, and closing puts the cursor back on
+      that row.
+    -->
+    @if (openRow(); as opened) {
+      <div
+        class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/75 px-4 py-8 backdrop-blur-sm"
+        data-document-dialog
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="'Opened document: ' + opened.title"
+        (keydown)="onDialogKeydown($event)"
+        (click)="closeDetail()"
+      >
+        <div class="w-full max-w-4xl" (click)="$event.stopPropagation()">
+          <div class="mb-2 flex items-center justify-between gap-3">
+            <p class="text-[11px] uppercase tracking-wider text-slate-400">The plant documents</p>
+            <button type="button" data-dialog-close class="btn-secondary h-8 py-1 text-xs" (click)="closeDetail()">
+              Close<span class="ml-1.5 font-mono text-[10px] text-slate-500">Esc</span>
+            </button>
+          </div>
+          <app-document-reader [documentId]="opened.id" (closed)="closeDetail()" (deleted)="onDeleted($event)" />
+        </div>
+      </div>
+    }
   `
 })
 export class DocumentsPage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  /** The DOM document, injected because the page's own `document` variables shadow the global. */
+  private readonly dom = inject(DOCUMENT);
   private readonly auth = inject(AuthService);
 
   readonly documents = signal<DocumentSummary[]>([]);
@@ -500,20 +520,91 @@ export class DocumentsPage implements OnInit {
     });
   }
 
-  openDocument(document: DocumentSummary): void {
-    // Clicking the open row closes it, so the same click never has to be undone elsewhere.
-    this.openId.set(this.openId() === document.id ? null : document.id);
+  /** The document behind the open row, so the dialog can show its title before the read lands. */
+  readonly openRow = computed(() => this.rows().find((document) => document.id === this.openId()) ?? null);
+
+  /** Where focus goes when the dialog closes: the row it was opened from. */
+  private returnFocusTo: HTMLElement | null = null;
+
+  /** The page's own overflow, put back when the dialog closes. */
+  private overflowBeforeOpen = '';
+
+  openDocument(document: DocumentSummary, event?: Event): void {
+    this.returnFocusTo = (event?.currentTarget as HTMLElement | null) ?? null;
+    this.openId.set(document.id);
     this.notice.set(null);
+    // The list must not scroll underneath the dialog, so the page holds still while it is open
+    // and is exactly where it was when it closes.
+    this.overflowBeforeOpen = this.dom.body.style.overflow;
+    this.dom.body.style.overflow = 'hidden';
+    // The close control takes focus once the dialog is on screen, which is what makes Escape and
+    // Tab behave: the dialog has focus before the first key is pressed.
+    setTimeout(() => {
+      this.dom.querySelector<HTMLElement>('[data-dialog-close]')?.focus();
+    });
   }
 
-  /** The reader closed itself; the page only has to forget which row was open. */
+  /** Closes the dialog and puts the cursor back on the row it came from. */
   closeDetail(): void {
+    if (this.openId() === null) {
+      return;
+    }
+
     this.openId.set(null);
+    this.dom.body.style.overflow = this.overflowBeforeOpen;
+    const back = this.returnFocusTo;
+    this.returnFocusTo = null;
+    if (back && back.isConnected) {
+      setTimeout(() => back.focus());
+    }
   }
 
-  /** After a delete the row is gone, so the page closes the reader and says what happened. */
+  /**
+   * Escape closes, and Tab stays inside.
+   *
+   * The dialog holds the reader, its delete confirmation and its Close, so there is no fixed set
+   * of controls to trap: the list is read from the dialog each time the key is pressed.
+   */
+  onDialogKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.closeDetail();
+      return;
+    }
+
+    if (event.key !== 'Tab') {
+      return;
+    }
+
+    const dialog = event.currentTarget as HTMLElement;
+    const focusable = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => element.offsetParent !== null);
+
+    if (focusable.length === 0) {
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = this.dom.activeElement as HTMLElement | null;
+
+    if (event.shiftKey && (active === first || !dialog.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  /** After a delete the row is gone, so the page closes the dialog and says what happened. */
   onDeleted(document: DocumentSummary): void {
-    this.openId.set(null);
+    // The row it came from no longer exists, so nothing is waiting for focus back.
+    this.returnFocusTo = null;
+    this.closeDetail();
     this.notice.set(`Deleted \u201c${document.title}\u201d. It can no longer be cited.`);
     this.load();
   }

@@ -5,11 +5,11 @@ import { formatDateTime } from '../core/format';
 import { DocumentChunk, DocumentSummary } from '../core/models';
 
 /**
- * One document, opened where it was clicked.
+ * One document, opened from the list.
  *
- * It is a card rendered under the row it belongs to, not a panel at the top of the page and not a
- * modal: the reader is long, and the list is what the person is choosing from, so the page must not
- * move under them and the list must stay visible beside the document.
+ * The page puts it in a dialog over the list rather than inside it: the reader is long, and a long
+ * row pushed every row below it out of place. The dialog is the page's business, not this
+ * component's, which is why the reader only says when it wants to close or when a document is gone.
  *
  * It owns its own read and its own delete, so the page keeps one piece of state about it: which
  * document is open.
