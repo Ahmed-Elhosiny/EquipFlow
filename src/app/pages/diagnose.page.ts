@@ -135,6 +135,12 @@ const SAVED_DIAGNOSIS = 'diagnose.result';
                 One call runs them in order; the run log records each one's timing when it finishes.
               </p>
             </div>
+            @if (running()) {
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-700/60 bg-amber-950/30 px-2.5 py-1 text-[11px] uppercase tracking-wider text-amber-300">
+                <span class="h-1.5 w-1.5 animate-pulseSoft rounded-full bg-amber-400"></span>
+                running
+              </span>
+            }
             @if (run(); as recorded) {
               <span class="rounded-full border border-slate-700/70 bg-slate-950/50 px-2.5 py-1 font-mono text-[11px] text-slate-400">
                 {{ runStatusLabel() }} · {{ formatCost(recorded.totalCostUsd) }}
@@ -150,11 +156,8 @@ const SAVED_DIAGNOSIS = 'diagnose.result';
                     {{ $index + 1 }}
                   </span>
                   @switch (agentState(agent.name)) {
-                    @case ('working') {
-                      <span class="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-amber-300">
-                        <span class="h-1.5 w-1.5 animate-pulseSoft rounded-full bg-amber-400"></span>
-                        working
-                      </span>
+                    @case ('waiting') {
+                      <span class="text-[10px] uppercase tracking-wider text-slate-600">waiting</span>
                     }
                     @case ('done') {
                       <span class="font-mono text-[11px] text-emerald-300">{{ agentDuration(agent.name) }}</span>
@@ -718,9 +721,13 @@ export class DiagnosePage implements OnInit, OnDestroy {
     return status === 'Success' ? 'Completed' : status === 'PartialSuccess' ? 'Stopped early' : status;
   }
 
-  agentState(name: string): 'idle' | 'working' | 'done' | 'stopped' | 'skipped' | 'unknown' {
+  agentState(name: string): 'idle' | 'waiting' | 'done' | 'stopped' | 'skipped' | 'unknown' {
     if (this.running()) {
-      return 'working';
+      // The three agents run one after another, and nothing in the browser knows which one is on
+      // the floor right now: the run log only arrives when the run ends. So none of them may claim
+      // to be working. One marker in the card header says the run is going; each card waits for its
+      // own finished time.
+      return 'waiting';
     }
 
     const run = this.run();
