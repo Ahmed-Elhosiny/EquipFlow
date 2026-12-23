@@ -36,8 +36,13 @@ export class ApiService {
 
   // --- Grounded retrieval -------------------------------------------------
 
-  search(queryText: string, topK = 10): Observable<SearchResponse> {
-    return this.http.post<SearchResponse>(`${this.base}/api/search`, { queryText, topK });
+  /**
+   * Searches the corpus. `recordHistory` writes the question and the quoted passage into the
+   * caller's earlier conversations; only the answer screen sets it, so the diagnose screen's
+   * passage lookups never fill the list.
+   */
+  search(queryText: string, topK = 10, recordHistory = false): Observable<SearchResponse> {
+    return this.http.post<SearchResponse>(`${this.base}/api/search`, { queryText, topK, recordHistory });
   }
 
   documents(): Observable<DocumentSummary[]> {
