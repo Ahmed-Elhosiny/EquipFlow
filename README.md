@@ -1,6 +1,6 @@
 # EquipFlow UI
 
-EquipFlow is a maintenance copilot for a factory floor. A technician describes what a machine is doing, three agents search the plant documentation, plan the checks and the safety steps, and draft a work order that a supervisor must approve before anyone touches the equipment. The same documentation can be asked a direct question and answers with the manual wording and the page it came from.
+EquipFlow is a maintenance copilot for a factory floor. A technician describes what a machine is doing, three agents search the plant documentation, plan the checks and the safety steps, and draft a work order that an engineer or a supervisor must approve before anyone touches the equipment. The same documentation can be asked a direct question and answers with the manual wording and the page it came from.
 
 This repository is the Angular front end; the API it talks to lives at https://github.com/Ahmed-Elhosiny/iti-equipflow-d5t3.
 
@@ -12,7 +12,7 @@ Diagnosis is the front page. The three agents show their tools and their real du
 
 <img src="screenshots/07-supervisor-decision.png" alt="Supervisor decision on the same screen" width="100%">
 
-Approving is a supervisor action and the API refuses it for any other role, so the work order is handed over with one click and decided on the same screen, with the safety steps and the audit line in front of the approver.
+Approving belongs to an Engineer or a Supervisor, routed by who raised the order, and the API refuses it for anyone else. The work order is handed over with one click and decided on the same screen, with the safety steps and the audit line in front of the approver.
 
 <details>
 <summary>More screens</summary>
@@ -39,14 +39,15 @@ Approving is a supervisor action and the API refuses it for any other role, so t
 
 | Route | Who | What it is |
 | --- | --- | --- |
-| `/diagnose` | Technician, Engineer, Manager; Supervisor with `?workOrder=<id>` | The front page: symptom in, cited plan and safety steps, draft work order out, and the supervisor decision when handed over. |
-| `/ask` | Technician, Engineer, Manager | Ask the manuals. Quoted answer with its page, or a refusal. Managers can add a manual. |
-| `/work-orders` | Everyone | The work order queue. Supervisors see what is waiting for their decision. |
-| `/work-orders/:id` | Everyone | The full record: safety steps, approval history, dispatch. |
-| `/documents` | Everyone | The corpus the AI answers from: what is in it and what kind of document each one is. Read-only. Machine and line have a column, filled from the document when the API returns them, which it does not yet, so both cells show a dash. |
-| `/budget` | Everyone | The cost governor from the inside: what the allowance has left, what each run cost, and the request-for-more loop. Managers and supervisors also see the requests waiting for their decision. |
-| `/fleet` | Manager, Supervisor | Every work order across the plant, filtered and paged by the API rather than in the browser, opening the same detail record. Supervisors can cancel from here. |
-| `/decisions` | Supervisor | What that supervisor approved, rejected or cancelled, so an order stays visible after it leaves the pending queue. |
+| `/diagnose` | Technician, Engineer | The front page: symptom in, cited plan and safety steps, draft work order out. |
+| `/ask` | Technician, Engineer, Supervisor | Ask the manuals. Quoted answer with its page, or a refusal. Supervisors can add a manual. |
+| `/work-orders` | Technician, Engineer, Supervisor | The work order queue. An Engineer or a Supervisor sees what is waiting on their decision. |
+| `/work-orders/new` | Technician, Engineer | A work order raised by hand. |
+| `/work-orders/:id` | Technician, Engineer, Supervisor | The full record: safety steps, approval history, dispatch. |
+| `/machines`, `/machines/:id` | Everyone | The machine registry, and one machine's record. |
+| `/documents` | Everyone | The corpus the AI answers from, with the machine and line each document is filed under. Read-only. Machine and line have a column each, filled from the document when the upload recorded them; the seeded corpus predates that, so those rows show a dash. |
+| `/budget` | Everyone | The cost governor from the inside: what the allowance has left, what each run cost, and the request-for-more loop. A Manager also sees the requests waiting for a decision, and can set a limit. |
+| `/accounts` | Manager | Create and manage the crew's logins. |
 | `/login` | — | Sign in as one of the four seeded roles. |
 
 ## Architecture
@@ -56,14 +57,14 @@ src/app/
   core/       API client, authentication, configuration, models and utilities
   shared/     Citations, rich text, the budget refusal card and the run/cost drawer
   layout/     Application shell and navigation
-  pages/      Login, diagnose, ask, work orders, machine, documents, budget, fleet
+  pages/      Login, diagnose, ask, work orders, machine, documents, budget, accounts
 ```
 
 Angular 20 standalone components with signals and Tailwind CSS. There is no state management library.
 
 ## Run
 
-1. Make sure the API is running at `http://localhost:5036`.
+1. Make sure the API is running. `src/app/core/config.ts` points at `http://localhost:5036`, which is the port `dotnet run --project src/WebApi` uses; change that constant to `http://localhost:5000` if the API is the Docker stack. The API already allows this app's origin, `http://localhost:4200`.
 2. Install the UI dependencies:
 
    ```bash
@@ -82,23 +83,23 @@ Every seeded user signs in with their own account, and all four use the password
 
 | Username | Role | What the role can do in the API |
 | --- | --- | --- |
-| `technician` | Technician | Search manuals, run the three-agent analysis, create work orders and submit them for approval. |
-| `engineer` | Engineer | The same AI and work-order access as a technician, for deeper diagnostic work. |
-| `manager` | Manager | Use AI and create work orders, with fleet-wide work-order visibility, and add manuals to the corpus. Cannot approve or dispatch. |
-| `supervisor` | Supervisor | Review pending work orders, approve, reject, edit-and-approve and dispatch. No AI access, by design. |
+| `technician` | Technician | Ask the manuals, run the three-agent analysis, create work orders and submit them for approval. |
+| `engineer` | Engineer | The same AI and work-order access, and it decides what a Technician raises: an order an Engineer raised goes to the Supervisor instead, and nobody decides their own. |
+| `manager` | Manager | Accounts, the allowance (including setting a limit and reviewing requests for more) and the machine registry. No AI, no work orders, no manuals. Lands on Machines. |
+| `supervisor` | Supervisor | Ask the manuals, decide what an Engineer raised, dispatch and cancel, and add a manual. Not the three-agent analysis. |
 
 ## Demo path
 
-1. Sign in as `technician`. You land on **Diagnose**.
+1. Sign in as `technician`. You land on **Ask the manuals**; open **Diagnose** from the nav.
 2. Type `pump vibrating and losing pressure on line 1`, or press **Use the example symptom**, then **Start diagnosis**.
 3. Watch the three agents: symptom matcher, diagnostic and safety planner, work order writer.
 4. Read the plan. Each step shows its manual, section and page, and **Read the passage** opens the wording the step came from. The safety steps are listed with the mandatory ones marked.
 5. **Create the draft work order**. The safety steps become tickable and the mandatory ones block the submission.
-6. Tick the mandatory steps, then **Send for supervisor approval**.
-7. **Sign out for the supervisor**, then sign in as `supervisor`. The order is in **Approvals**, with its safety record and **Approve**, **Edit and approve** and **Return for changes**. Each person signs in with their own account; there is no role switcher.
+6. Tick the mandatory steps, then **Send for approval**.
+7. The order a Technician raises waits on an **Engineer** (an Engineer's own order goes to the Supervisor, and nobody decides their own). **Sign out**, sign in as `engineer`, and open **Work orders**: it is waiting, with its safety record and **Approve**, **Edit and approve** and **Reject**. Then sign out and sign in as `supervisor` to dispatch it from the same record. Each person signs in with their own account; there is no role switcher.
 8. Open **How this was made and what it cost** at the bottom of the screen for the run record and the allowance.
 9. Go to **Ask the manuals**, ask a covered question, then ask `What is the casing bolt torque on the K-501 compressor?` There is no K-501 in this plant, so the answer is a refusal.
-10. Sign in as `manager` to add a manual: **Ask the manuals**, then **Add a manual**.
+10. As the supervisor, add a manual: **Ask the manuals**, then **Add a manual**.
 
 ## The AI parts
 
@@ -110,9 +111,8 @@ The cost governor estimates and reserves budget for agent work, then reconciles 
 
 ## What is honest about this build
 
-- The corpus is synthetic. The screenshots in `screenshots/` were captured against a mock API, not the live backend, and they predate the current build: `07-budget.png` and `10-budget-402.png` show an earlier budget screen, and there is no committed image at all of the documents, fleet or decisions screens, so the route table above is the only description of those three.
+- The corpus is synthetic. The screenshots in `screenshots/` were captured against a mock API, not the live backend, and they predate the current build: `07-budget.png` and `10-budget-402.png` show an earlier budget screen, and there is no committed image at all of the documents screen, so the route table above is the only description of it.
 - There are no tests.
 - The analyze call is one blocking request: the API writes the run events when the whole workflow finishes, so the UI can show the three agents working with an elapsed timer, and their real per-agent timings only once the run log lands. It does not stream per-agent progress.
-- Approving is supervisor-only in the API, and the analysis is closed to the supervisor. The UI keeps both rules and hands the work order over in one click rather than faking a single-account approval.
+- Approval is routed in the API: an Engineer decides what the crew raises, a Supervisor decides what an Engineer raises, and nobody decides their own. The analysis is closed to the supervisor, who keeps Ask the manuals. The UI keeps those rules and hands the work order over in one click rather than faking a single-account approval.
 - A supervisor reviewing a work order cannot see its run record, because the work order does not store the run id.
-- The supervisor has no AI access by design.
