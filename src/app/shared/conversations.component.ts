@@ -78,9 +78,19 @@ export class ConversationsComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.reload();
+  }
+
+  /**
+   * Re-reads the list. Called when a question is answered, so the question just asked appears
+   * without a page reload; the current list stays on screen while the read is in flight, because
+   * replacing it with "Loading…" would make the list look emptier than it is.
+   */
+  reload(): void {
     this.api.conversations().subscribe({
       next: (items) => {
         this.loading.set(false);
+        this.error.set(null);
         this.items.set(items ?? []);
       },
       error: (failure: unknown) => {
