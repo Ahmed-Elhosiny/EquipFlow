@@ -147,7 +147,7 @@ interface Step {
                             {{ item.isMandatory ? 'mandatory' : 'optional' }}
                           </span>
                           @if (item.completedAtUtc) {
-                            <span>completed by {{ actor(item.completedBy) }} · {{ when(item.completedAtUtc) }}</span>
+                            <span>completed by {{ actor(item.completedBy, item.completedByUsername) }} · {{ when(item.completedAtUtc) }}</span>
                           } @else {
                             <span>step {{ item.sortOrder + 1 }}</span>
                           }
@@ -217,7 +217,7 @@ interface Step {
 
           <!-- Right -->
           <div class="space-y-4">
-            <section class="panel panel-pad lg:sticky lg:top-20">
+            <section class="panel panel-pad">
               <div class="flex items-center justify-between">
                 <p class="eyebrow">Actions</p>
                 <span class="rounded-full border border-slate-700/70 px-2 py-0.5 text-[10px] font-medium text-slate-400">
@@ -296,14 +296,14 @@ interface Step {
 
               @if (showEditForm() && canReview()) {
                 <form class="mt-4 space-y-3 border-t border-slate-800/70 pt-4" (submit)="editAndApprove($event)">
-                  <p class="text-[11px] uppercase tracking-wider text-slate-500">Supervisor edit</p>
+                  <p class="text-[11px] uppercase tracking-wider text-slate-500">Edit before approving</p>
                   <div>
                     <label class="label" for="edit-title">Title</label>
                     <input id="edit-title" class="input h-9 py-1.5 text-[13px]" [value]="editTitle()" (input)="editTitle.set(valueOf($event))" />
                   </div>
                   <div>
                     <label class="label" for="edit-symptom">Symptom</label>
-                    <textarea id="edit-symptom" rows="3" class="input resize-y text-[13px]" [value]="editSymptom()" (input)="editSymptom.set(valueOf($event))"></textarea>
+                    <textarea id="edit-symptom" rows="5" class="input min-h-[7rem] resize-y text-[13px] leading-relaxed" [value]="editSymptom()" (input)="editSymptom.set(valueOf($event))"></textarea>
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
@@ -359,7 +359,7 @@ interface Step {
                 </div>
                 <div class="kv">
                   <dt class="kv-key">Created by</dt>
-                  <dd class="kv-value font-mono text-[12px]">{{ actor(wo.createdBy) }}</dd>
+                  <dd class="kv-value font-mono text-[12px]">{{ actor(wo.createdBy, wo.createdByUsername) }}</dd>
                 </div>
                 <div class="kv">
                   <dt class="kv-key">Created</dt>
@@ -371,7 +371,7 @@ interface Step {
                 <div class="mt-4 border-t border-slate-800/70 pt-3">
                   <p class="kv-key">Decision</p>
                   <p class="mt-1 text-[12.5px] text-slate-300">
-                    {{ decisionLabel(wo) }} by <span class="font-mono">{{ actor(wo.decisionBy) }}</span>
+                    {{ decisionLabel(wo) }} by <span class="font-mono">{{ actor(wo.decisionBy, decisionActorName(wo)) }}</span>
                     @if (wo.decisionAtUtc) {
                       <span class="text-slate-500"> · {{ when(wo.decisionAtUtc) }}</span>
                     }
@@ -513,7 +513,7 @@ export class WorkOrderDetailPage implements OnInit {
     }
 
     if (order.status === 'Draft' && this.auth.isSupervisor()) {
-      return 'A technician, engineer or manager submits the draft. Supervisors review submitted work.';
+      return 'A technician or an engineer submits the draft. An engineer or a supervisor reviews it.';
     }
 
     if (order.status === 'Rejected') {
@@ -528,7 +528,7 @@ export class WorkOrderDetailPage implements OnInit {
     // draft exists and which record it opened.
     const arrivedFromDraft = (history.state as { justCreated?: boolean } | null)?.justCreated;
     if (arrivedFromDraft) {
-      this.banner.set('Draft created. This is its record; a supervisor reviews it before any work starts.');
+      this.banner.set('Draft created. This is its record; it goes for approval before any work starts.');
     }
 
     this.workOrderId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -601,8 +601,21 @@ export class WorkOrderDetailPage implements OnInit {
     return formatRelative(iso);
   }
 
-  actor(userId: string | null | undefined): string {
-    return actorLabel(userId, this.auth.userId());
+  actor(userId: string | null | undefined, username?: string | null): string {
+    return actorLabel(userId, this.auth.userId(), username);
+  }
+
+  /**
+   * The name of whoever decided, taken from the decision entry itself.
+   *
+   * The order carries the decider as an id and no name; the entry that recorded the decision
+   * carries both, so the screen reads the name from there rather than inventing one.
+   */
+  decisionActorName(order: WorkOrder): string | null {
+    const entry = order.approvalActions.find(
+      (action) => action.actorUserId?.toLowerCase() === order.decisionBy?.toLowerCase()
+    );
+    return entry?.actorUsername ?? null;
   }
 
   decisionLabel(order: WorkOrder): string {
