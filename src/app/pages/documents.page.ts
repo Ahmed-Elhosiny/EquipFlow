@@ -296,19 +296,19 @@ import { DocumentReaderComponent } from '../shared/document-reader.component';
       <div
         class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/75 px-4 py-8 backdrop-blur-sm"
         data-document-dialog
+        tabindex="-1"
         role="dialog"
         aria-modal="true"
         [attr.aria-label]="'Opened document: ' + opened.title"
         (keydown)="onDialogKeydown($event)"
         (click)="closeDetail()"
       >
+        <!--
+          The reader owns the Close control, in its own header, and the dialog owns Escape, the
+          focus trap and giving focus back. One control, one owner: two Close buttons stacked in
+          the same corner is what happens when both draw one.
+        -->
         <div class="w-full max-w-4xl" (click)="$event.stopPropagation()">
-          <div class="mb-2 flex items-center justify-between gap-3">
-            <p class="text-[11px] uppercase tracking-wider text-slate-400">The plant documents</p>
-            <button type="button" data-dialog-close class="btn-secondary h-8 py-1 text-xs" (click)="closeDetail()">
-              Close<span class="ml-1.5 font-mono text-[10px] text-slate-500">Esc</span>
-            </button>
-          </div>
           <app-document-reader [documentId]="opened.id" (closed)="closeDetail()" (deleted)="onDeleted($event)" />
         </div>
       </div>
@@ -540,7 +540,8 @@ export class DocumentsPage implements OnInit {
     // The close control takes focus once the dialog is on screen, which is what makes Escape and
     // Tab behave: the dialog has focus before the first key is pressed.
     setTimeout(() => {
-      this.dom.querySelector<HTMLElement>('[data-dialog-close]')?.focus();
+      const dialog = this.dom.querySelector<HTMLElement>('[data-document-dialog]');
+      (dialog?.querySelector<HTMLElement>('[data-reader-close]') ?? dialog)?.focus();
     });
   }
 

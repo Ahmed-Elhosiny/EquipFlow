@@ -22,13 +22,30 @@ import { DocumentChunk, DocumentSummary } from '../core/models';
     <section class="panel overflow-hidden" role="region" aria-label="The opened document">
       @if (loading()) {
         <div class="panel-pad space-y-2" role="status" aria-busy="true">
-          <div class="skeleton h-4 w-1/3"></div>
+          <div class="flex items-start justify-between gap-3">
+            <div class="skeleton h-4 w-1/3"></div>
+            <button
+              type="button"
+              data-reader-close
+              class="btn-secondary h-8 py-1 text-xs"
+              (click)="closed.emit()"
+            >
+              Close<span class="ml-1.5 font-mono text-[10px] text-slate-500">Esc</span>
+            </button>
+          </div>
           <div class="skeleton h-3 w-1/2"></div>
         </div>
       } @else if (error()) {
         <div class="flex items-start justify-between gap-3 px-5 py-4">
           <p class="text-[13px] text-rose-200">{{ error() }}</p>
-          <button type="button" class="btn-secondary h-8 py-1 text-xs" (click)="closed.emit()">Close</button>
+          <button
+            type="button"
+            data-reader-close
+            class="btn-secondary h-8 py-1 text-xs"
+            (click)="closed.emit()"
+          >
+            Close<span class="ml-1.5 font-mono text-[10px] text-slate-500">Esc</span>
+          </button>
         </div>
       } @else if (document(); as opened) {
         <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 bg-slate-900/60 px-5 py-3">
@@ -45,7 +62,14 @@ import { DocumentChunk, DocumentSummary } from '../core/models';
                 Delete
               </button>
             }
-            <button type="button" class="btn-secondary h-8 py-1 text-xs" (click)="closed.emit()">Close</button>
+            <button
+              type="button"
+              data-reader-close
+              class="btn-secondary h-8 py-1 text-xs"
+              (click)="closed.emit()"
+            >
+              Close<span class="ml-1.5 font-mono text-[10px] text-slate-500">Esc</span>
+            </button>
           </div>
         </div>
 
