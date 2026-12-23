@@ -36,6 +36,14 @@ export interface SearchResponse {
    * summary at all. The page must read the same either way, so nothing is reserved for it.
    */
   summary?: string | null;
+  /**
+   * The conversation this question was recorded in.
+   *
+   * Present only when the caller asked for history, which only the answer screen does. The page
+   * uses it to refresh the list underneath, so the question just asked appears there without a
+   * page reload.
+   */
+  conversationId?: string | null;
 }
 
 export interface SafetyPrerequisite {
