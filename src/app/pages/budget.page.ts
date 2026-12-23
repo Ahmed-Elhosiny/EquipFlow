@@ -238,7 +238,7 @@ import { RunDrawerComponent } from '../shared/run-drawer.component';
             <div>
               <p class="text-sm font-semibold text-slate-100">Ask for more allowance</p>
               <p class="mt-0.5 text-[11px] text-slate-500">
-                A supervisor reviews it. The increase only lands when they approve it.
+                A manager reviews it. The increase only lands when they approve it.
               </p>
             </div>
           </div>
@@ -658,7 +658,7 @@ export class BudgetPage implements OnInit {
     this.api.requestBudgetIncrease(parseAmountInput(this.amount()), this.reason().trim()).subscribe({
       next: () => {
         this.submitting.set(false);
-        this.formNotice.set('Sent. A supervisor has to approve it before the allowance changes.');
+        this.formNotice.set('Sent. A manager has to approve it before the allowance changes.');
         this.amount.set('');
         this.reason.set('');
         this.loadMyRequests();
