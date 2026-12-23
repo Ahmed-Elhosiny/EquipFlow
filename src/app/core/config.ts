@@ -1,9 +1,16 @@
+import { environment } from '../../environments/environment';
+
 /**
- * Base URL of the EquipFlow API.
- * `dotnet run` on the WebApi project listens here in Development.
- * The API's CORS policy already allows http://localhost:4200.
+ * Base URL of the EquipFlow API, from the build's environment file.
+ *
+ * `ng serve` uses src/environments/environment.ts (the local `dotnet run` port), and the
+ * production build swaps in environment.prod.ts through `fileReplacements` in angular.json,
+ * so a deployed build points at the deployed API without touching this file.
+ *
+ * Keep the value free of a trailing slash: auth.interceptor.ts matches every outgoing URL
+ * against it with `startsWith` to decide whether to attach the bearer token.
  */
-export const API_BASE_URL = 'http://localhost:5036';
+export const API_BASE_URL = environment.apiBaseUrl;
 
 /**
  * Ready-made questions for the demo. The first three are answered from the seeded corpus.
