@@ -157,6 +157,11 @@ export interface PendingBudgetIncrease {
 
 export interface RunHistory {
   runId: string;
+  /**
+   * The agent run this spend belongs to. Null on rows written before the API recorded it, and on
+   * spend no agent run produced: that means "not recorded", and must never be shown as zero.
+   */
+  agentRunId?: string | null;
   timestamp: string;
   agentName: string;
   estimatedCost: number;

@@ -707,13 +707,26 @@ export class BudgetPage implements OnInit {
   }
 
   /**
-   * A spend row names a reservation, not an agent run, so the run log behind it is usually
-   * absent. The click still has to open something: the receipt the API did record.
+   * A spend row carries the agent run that produced it. Rows written before the API recorded that
+   * id carry none, and there is nothing honest to look up: the receipt is all there is. The panel
+   * says so rather than asking for a log under an id that never named a run.
    */
   openRunDetail(row: RunHistory): void {
     this.runError.set(null);
     this.runLogMissing.set(false);
-    this.api.agentRun(row.runId).subscribe({
+    if (!row.agentRunId) {
+      this.runLogMissing.set(true);
+      this.openRun.set({
+        correlationId: row.agentRunId ?? '',
+        status: row.status,
+        startedAt: row.timestamp,
+        endedAt: null,
+        events: [],
+        totalCostUsd: row.actualCost
+      });
+      return;
+    }
+    this.api.agentRun(row.agentRunId).subscribe({
       next: (run) => {
         this.runLogMissing.set(false);
         this.openRun.set(run);
@@ -721,7 +734,7 @@ export class BudgetPage implements OnInit {
       error: () => {
         this.runLogMissing.set(true);
         this.openRun.set({
-          correlationId: row.runId,
+          correlationId: row.agentRunId ?? '',
           status: row.status,
           startedAt: row.timestamp,
           endedAt: null,

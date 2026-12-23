@@ -123,8 +123,8 @@ const AGENT_LABELS: Record<string, string> = {
               } @empty {
                 <li class="text-[12px] leading-relaxed text-slate-500">
                   @if (logUnavailable()) {
-                    The API keeps no step log for this run: the spend record names the reservation, and the run log is
-                    written under a different id. The numbers beside it are the ones it recorded.
+                    No step log is recorded for this spend. A row written before the API recorded the run id carries
+                    none, and the numbers beside it are the ones it did record.
                   } @else {
                     No run log yet. The API writes the events once the whole run finishes.
                   }
