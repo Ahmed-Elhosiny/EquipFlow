@@ -579,6 +579,9 @@ export class DiagnosePage implements OnInit, OnDestroy {
   readonly elapsed = signal(0);
   readonly result = signal<AnalyzeResponse | null>(null);
   readonly run = signal<AgentRun | null>(null);
+
+  /** The run this page is showing, so a late reply for an older run cannot overwrite it. */
+  private currentRunId: string | null = null;
   readonly passages = signal<Record<string, SearchResult>>({});
   readonly refusal = signal<BudgetRefusal | null>(null);
   readonly providerDown = signal(false);
@@ -844,6 +847,7 @@ export class DiagnosePage implements OnInit, OnDestroy {
     }
 
     const runId = crypto.randomUUID();
+    this.currentRunId = runId;
     this.running.set(true);
     this.elapsed.set(0);
     this.result.set(null);
@@ -997,10 +1001,27 @@ export class DiagnosePage implements OnInit, OnDestroy {
     });
   }
 
-  private loadRun(runId: string): void {
+  private loadRun(runId: string, attempt = 0): void {
     this.api.agentRun(runId).subscribe({
-      next: (run) => this.run.set(run),
-      error: () => this.run.set(null)
+      next: (run) => {
+        if (this.currentRunId === runId) {
+          this.run.set(run);
+        }
+      },
+      error: () => {
+        if (this.currentRunId !== runId) {
+          return;
+        }
+        // The events are written when the run ends, and this response can arrive a moment before
+        // the last of them are stored. Ask again a few times before showing "no run log yet":
+        // on a finished run that message claims the system recorded nothing, which is worse than
+        // waiting half a second.
+        if (attempt < 3) {
+          setTimeout(() => this.loadRun(runId, attempt + 1), [400, 900, 1800][attempt]);
+          return;
+        }
+        this.run.set(null);
+      }
     });
   }
 
