@@ -46,7 +46,7 @@ export class AuditTimelineComponent {
         action,
         label: actionLabel(action.actionType),
         accent: actionAccent(action.actionType),
-        actor: actorLabel(action.actorUserId, this.currentUserId()),
+        actor: actorLabel(action.actorUserId, this.currentUserId(), action.actorUsername),
         when: formatDateTime(action.occurredAtUtc),
         relative: formatRelative(action.occurredAtUtc),
         iso: action.occurredAtUtc

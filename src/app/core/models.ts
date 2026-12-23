@@ -54,6 +54,8 @@ export interface SafetyPrerequisite {
   createdAtUtc: string;
   completedAtUtc: string | null;
   completedBy: string | null;
+  /** The account that completed the step, or null when the id no longer resolves. */
+  completedByUsername?: string | null;
   completionNote: string | null;
 }
 
@@ -61,6 +63,8 @@ export interface ApprovalAction {
   id: string;
   actionType: ApprovalActionType;
   actorUserId: string;
+  /** The account that acted, or null when the id no longer resolves to an account. */
+  actorUsername?: string | null;
   comment: string | null;
   occurredAtUtc: string;
 }

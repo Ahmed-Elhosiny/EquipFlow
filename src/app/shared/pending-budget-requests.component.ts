@@ -3,11 +3,10 @@ import { formatDateTime, formatMoney, shortId } from '../core/format';
 import { PendingBudgetIncrease } from '../core/models';
 
 /**
- * The requests waiting on a manager or a supervisor.
+ * The requests waiting on a manager.
  *
- * It lives in its own component because two roles see it and nothing else: a supervisor
- * never runs the AI, so this list is their whole budget screen, while a manager sees it
- * below their own numbers.
+ * It lives in its own component because the manager sees it below their own numbers, while
+ * the supervisor's whole budget screen is this list: a supervisor never runs the AI.
  */
 @Component({
   selector: 'app-pending-budget-requests',

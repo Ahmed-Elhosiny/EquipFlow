@@ -17,7 +17,7 @@ import { Equipment } from '../core/models';
         <h1 class="page-title mt-2">New work order</h1>
         <p class="page-sub max-w-2xl">
           A new work order is a draft. Add its safety steps and complete the required ones before it can be
-          submitted for a supervisor's approval.
+          submitted for approval.
         </p>
       </div>
 
@@ -128,7 +128,7 @@ import { Equipment } from '../core/models';
               </li>
               <li class="flex gap-2.5">
                 <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 font-mono text-[10px] text-amber-200">3</span>
-                <span>Submit for approval. A supervisor approves or rejects, then dispatches.</span>
+                <span>Submit for approval. An engineer or a supervisor approves or rejects it, then it is dispatched.</span>
               </li>
             </ol>
           </section>

@@ -8,7 +8,19 @@ export function shortId(id: string | null | undefined, length = 8): string {
   return id.replace(/-/g, '').slice(0, length);
 }
 
-export function actorLabel(userId: string | null | undefined, currentUserId?: string): string {
+/**
+ * The name to print for the account behind an action.
+ *
+ * The API sends the username with the row, because the id on its own says nothing to a reader.
+ * "Plant team member" used to stand in for anyone who was not the reader, which reads as a real
+ * person's name and hides that the screen does not know who acted. When the API sends no name the
+ * account no longer resolves, and the label says that instead of inventing somebody.
+ */
+export function actorLabel(
+  userId: string | null | undefined,
+  currentUserId?: string,
+  username?: string | null
+): string {
   if (!userId) {
     return '—';
   }
@@ -17,7 +29,8 @@ export function actorLabel(userId: string | null | undefined, currentUserId?: st
     return 'you';
   }
 
-  return 'Plant team member';
+  const name = username?.trim();
+  return name && name.length > 0 ? name : 'a former account';
 }
 
 export function formatDateTime(iso: string | null | undefined): string {

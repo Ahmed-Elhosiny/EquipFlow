@@ -224,7 +224,7 @@ export class ApiService {
     return this.http.get<Machine[]>(`${this.base}/api/machines`);
   }
 
-  /** Adds a machine to the registry. Manager or supervisor only. */
+  /** Adds a machine to the registry. The Manager alone; the API refuses every other role. */
   registerMachine(body: { tag: string; name: string | null; line: string | null; type: string | null }): Observable<Machine> {
     return this.http.post<Machine>(`${this.base}/api/machines`, body);
   }
@@ -343,7 +343,7 @@ export function describeError(error: unknown): string {
     );
   }
 
-  return 'We could not complete that action. Please try again. If the problem continues, contact your supervisor.';
+  return 'We could not complete that action. Please try again. If the problem continues, contact your manager.';
 }
 
 /** Reads the `detail` sentence a problem document carries, or null when it carries none. */

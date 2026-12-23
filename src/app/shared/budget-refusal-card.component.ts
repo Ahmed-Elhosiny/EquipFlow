@@ -53,9 +53,9 @@ import { BudgetRefusal } from '../core/models';
           <li class="flex items-start gap-2 text-sm text-rose-100/90">
             <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-rose-300/70"></span>
             @if (canRequest()) {
-              Ask for more allowance from your own budget screen, and a supervisor reviews it.
+              Ask for more allowance from your own budget screen, and a manager reviews it.
             } @else {
-              A supervisor can raise this allowance; you can also set a limit yourself from the accounts screen.
+              A manager can raise this allowance; you can also set a limit yourself from the accounts screen.
             }
           </li>
           <li class="flex items-start gap-2 text-sm text-rose-100/90">

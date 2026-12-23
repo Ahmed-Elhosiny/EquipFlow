@@ -29,7 +29,7 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
               one: dispatch it to the floor, or cancel it.
             } @else {
               A work order starts as a draft. Add the required safety steps and complete them before sending it for
-              approval. An engineer approves it and a supervisor sends it to the floor.
+              approval. An engineer or a supervisor approves it, and a supervisor sends it to the floor.
             }
           </p>
         </div>
@@ -155,7 +155,7 @@ type FilterKey = 'all' | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' |
                         <span>{{ order.location }}</span>
                       }
                       <span>created {{ when(order.createdAtUtc) }}</span>
-                      <span>by {{ actor(order.createdBy) }}</span>
+                      <span>by {{ actor(order.createdBy, order.createdByUsername) }}</span>
                     </div>
                   </div>
                   <div class="flex items-center gap-3">
@@ -368,8 +368,8 @@ export class WorkOrdersPage implements OnInit {
     return formatDateTime(iso);
   }
 
-  actor(userId: string): string {
-    return actorLabel(userId, this.auth.userId());
+  actor(userId: string, username?: string | null): string {
+    return actorLabel(userId, this.auth.userId(), username);
   }
 
   safetyDone(order: WorkOrder): boolean {

@@ -32,8 +32,8 @@ import { AuthService } from '../core/auth.service';
             Work reviewed before action.
           </h1>
           <p class="mt-4 text-sm leading-relaxed text-slate-400">
-            Find answers in plant manuals, work through likely causes and prepare work orders. Supervisors review work
-            before it goes to the floor.
+            Find answers in plant manuals, work through likely causes and prepare work orders. An engineer or a
+            supervisor approves the work before it goes to the floor.
           </p>
 
           <ul class="mt-8 space-y-4">
@@ -60,7 +60,7 @@ import { AuthService } from '../core/auth.service';
               <div>
                 <p class="text-sm font-medium text-slate-200">Work reviewed before action</p>
                 <p class="mt-0.5 text-[13px] leading-relaxed text-slate-400">
-                  A supervisor approves the work before anyone works on the machine.
+                  An engineer or a supervisor approves the work before anyone touches the machine.
                 </p>
               </div>
             </li>
@@ -86,7 +86,7 @@ import { AuthService } from '../core/auth.service';
 
           <h2 class="text-xl font-semibold tracking-tight text-slate-50">Sign in</h2>
           <p class="mt-1 text-sm text-slate-400">
-            Use the account your supervisor gave you.
+            Use the account your manager gave you.
           </p>
 
           <form class="mt-6 space-y-4" (submit)="submit($event)">
