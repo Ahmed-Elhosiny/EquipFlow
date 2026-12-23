@@ -14,10 +14,16 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const isApiCall = request.url.startsWith(API_BASE_URL);
   const isLogin = request.url.endsWith('/api/auth/login');
 
-  const authorised =
-    token && isApiCall
-      ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-      : request;
+  // ngrok's free tier answers a GET that carries a browser User-Agent with its own
+  // warning page instead of proxying the request, which the app sees as a failed call.
+  // This header asks it to pass the request through. It is harmless on any other host,
+  // and it lives here so every call gets it in one place.
+  const headers: Record<string, string> = { 'ngrok-skip-browser-warning': 'true' };
+  if (token && isApiCall) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const authorised = request.clone({ setHeaders: headers });
 
   return next(authorised).pipe(
     catchError((error: unknown) => {
